@@ -195,8 +195,8 @@ function deliver(key, route, last) {
   if (r.express) parts.push(r.express + ' express on time ⚡');
   if (r.full) parts.push('full sleigh bonus');
   // The points float up above the sleigh, and the bells or the fanfare say the rest; a message
-  // only the first time (to explain), for the last sleigh, and when a present was on the wrong one
-  const say = !g.tips.has('off') || last || r.wrong > 0;
+  // only the first time (to explain) and when a present was on the wrong one
+  const say = !g.tips.has('off') || r.wrong > 0;
   g.tips.add('off');
   emit({ msg: say ? what + ' is off! ' + parts.join(', ') + ' (' + (r.points >= 0 ? '+' : '') + r.points + ')' : undefined,
     tone: r.wrong ? 'bad' : 'good', sound: r.full ? 'fanfare' : 'bells' });
@@ -319,8 +319,8 @@ export function updateGame(dt) {
     g.phase = 'ending';
     for (const key of SLEIGHS) setChuteOpen(key, false);
     if (elfShown()) hideElf(false);
-    const n = markMissed(() => true);
-    emit({ msg: 'Midnight! The last sleighs are leaving…' + (n ? ' ' + n + ' present' + (n > 1 ? 's' : '') + ' missed Christmas.' : ''), tone: n ? 'bad' : 'info', sound: 'whoosh' });
+    const n = markMissed(() => true); // counted for the end card, which follows in a moment
+    emit({ tone: n ? 'bad' : 'info', sound: 'whoosh' });
   }
 }
 
@@ -355,7 +355,6 @@ function runIncidents() {
   }
   if (g.outageUntil > 0 && g.t >= g.outageUntil) {
     g.outageUntil = -1;
-    emit({ msg: 'Scanner back online.', tone: 'good' });
   }
   if (g.elfUntil > 0 && g.t >= g.elfUntil) {
     g.elfUntil = -1;
@@ -411,7 +410,7 @@ function finishShift(dt) {
     sl.mode = 'gone';
   }
   g.phase = 'over';
-  emit({ msg: 'Shift over. Merry Christmas! 🎄', tone: 'good', sound: 'fanfare' });
+  emit({ tone: 'good', sound: 'fanfare' }); // the end card says the rest
 }
 
 /** A snapshot for the UI and the tests */
