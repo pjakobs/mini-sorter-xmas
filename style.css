@@ -49,6 +49,8 @@ body {
   padding: 16px;
   backdrop-filter: blur(6px);
 }
+/* Sections keep their height; when the panel is taller than the window it scrolls instead of squeezing them on top of each other */
+.panel > * { flex-shrink: 0; }
 .panel header { border-left: 4px solid var(--accent); padding-left: 10px; }
 .eyebrow {
   margin: 0;
