@@ -381,8 +381,11 @@ function showEnd() {
     return `<span class="badge${on ? ' on' : had.includes(a.id) ? ' had' : ''}" title="${esc(a.name + ': ' + a.how)}">`
       + `${fresh ? '<em>New</em>' : ''}<i>${a.icon}</i><b>${esc(a.name)}</b></span>`;
   }).join('');
-  $('endBadgeNote').textContent = all.length + ' of ' + ACHIEVEMENTS.length + ' achievements earned'
-    + (all.length < ACHIEVEMENTS.length ? ' · hover one to see how' : ' · all of them! 🎄');
+  // This shift's tiles are above; this line is about all your shifts (the collection), except for the rare perfect night
+  const n = ACHIEVEMENTS.length;
+  $('endBadgeNote').textContent = got.length === n ? 'All ' + n + ' in one shift! 🎄 A perfect night.'
+    : all.length === n ? 'Your collection: ' + n + ' of ' + n + ', complete'
+    : 'Your collection: ' + all.length + ' of ' + n + ' · hover a tile to see how to earn it';
   const url = location.origin + location.pathname;
   shareBase = `🎄 North Pole Sort Centre · ${pts} pts\n`
     + `🛷 ${s.delivered} delivered · ❌ ${s.wrong} wrong · ⏰ ${s.missed} missed · 🔥 ${s.bestStreak} streak · 🧝 ${s.elves}/${s.elvesSeen}`

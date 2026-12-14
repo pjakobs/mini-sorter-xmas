@@ -107,6 +107,6 @@ test('at midnight the end card shows the score breakdown and a line to share', {
   assert.match(r.end.share, new RegExp('^🎄 North Pole Sort Centre · ' + r.end.points + ' pts\n'));
   assert.equal(r.end.best, 'Your first shift.');
   assert.equal(r.end.badges, 5, 'all five achievements, earned or grey');
-  assert.match(r.end.badgeNote, /^\d of 5 achievements earned/);
+  assert.match(r.end.badgeNote, /^(Your collection: \d of 5|All 5 in one shift)/);
   assert.equal(r.end.pillA, 'Gone');
 });
