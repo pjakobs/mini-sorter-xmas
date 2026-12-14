@@ -395,7 +395,7 @@ export function catchElf(at, hideNow = true) {
   if (hideNow) hideElf(true);
   g.elfUntil = -1;
   g.score.elves++;
-  emit({ msg: 'You caught the elf! +' + SCORE.elf, tone: 'good', sound: 'fanfare', float: { at, text: '+' + SCORE.elf + ' 🧝' } });
+  emit({ tone: 'good', sound: 'fanfare', float: { at, text: '+' + SCORE.elf + ' 🧝' } });
   return true;
 }
 
