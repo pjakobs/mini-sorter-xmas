@@ -165,7 +165,10 @@ export function makeIncidents(seed) {
  * One present in the wave. quality decides the label read: it is a no-read when
  * quality < noReadChance(speed). The qualities are spread evenly over the shift's presents, so at a
  * given speed every shift has the same number of no-reads; which presents they are varies.
- * @typedef {{ n: number, t: number, kind: Kind, region: Region, city: string, country: string, quality: number, express: boolean }} Spec
+ * A double read has a second label (alt): Grandma and Grandpa both labelled it. The scanner can't
+ * choose, so it goes to the coding desk, and either sleigh is right.
+ * @typedef {{ region: Region, city: string, country: string }} AltLabel
+ * @typedef {{ n: number, t: number, kind: Kind, region: Region, city: string, country: string, quality: number, express: boolean, alt: AltLabel | null }} Spec
  */
 
 /** Presents already in Santa's sack at 18:00, so the sorter is busy from the first seconds */
@@ -186,7 +189,7 @@ export const RECIPE = Object.freeze((() => {
   const coal = 4, ponies = 2;
   const EU = Math.floor(early / 2), AS = Math.floor(late / 2);
   const AM = ARRIVALS.length - EU - AS - coal - ponies;
-  return { arrivals: ARRIVALS.length, EU, AS, AM, presents: EU + AS + AM, coal, ponies, express: 8 };
+  return { arrivals: ARRIVALS.length, EU, AS, AM, presents: EU + AS + AM, coal, ponies, express: 8, doubles: 2 };
 })());
 
 /**
@@ -220,10 +223,25 @@ export function makeWave(seed) {
   const qualities = shuffle(presents.map((_, k) => (k + 0.5) / presents.length));
   /** @type {Map<number, number>} */
   const quality = new Map(presents.map((i, k) => [i, qualities[k]]));
+  // Two double reads: Americas presents with a second label for the region sleigh A serves when
+  // they arrive (one for Europe, one for Asia & Oceania). Never express, and only presents whose
+  // label reads fine at any speed, so the number of no-reads stays the same in every shift.
+  /** @param {number} i */
+  const plain = i => region[i] === 'AM' && kind[i] === 'present' && !express.has(i) && (quality.get(i) ?? 0) >= 0.4;
+  /** @type {Map<number, Region>} */
+  const doubles = new Map([
+    [shuffle(idx.filter(i => plain(i) && ARRIVALS[i] >= 8 && ARRIVALS[i] < euLast))[0], 'EU'],
+    [shuffle(idx.filter(i => plain(i) && ARRIVALS[i] >= asFirst))[0], 'AS'],
+  ]);
+  /** @param {Region} reg @returns {[string, string]} */
+  const place = reg => { const cities = REGIONS[reg].cities; const [c, k] = cities[Math.floor(r() * cities.length)]; return [c, k]; };
   return ARRIVALS.map((t, i) => {
-    const cities = REGIONS[region[i]].cities;
-    const [city, country] = cities[Math.floor(r() * cities.length)];
-    return { n: i + 1, t, kind: kind[i], region: region[i], city, country, quality: quality.get(i) ?? r(), express: express.has(i) };
+    const [city, country] = place(region[i]);
+    const altRegion = doubles.get(i);
+    /** @type {AltLabel | null} */
+    let alt = null;
+    if (altRegion) { const [c, k] = place(altRegion); alt = { region: altRegion, city: c, country: k }; }
+    return { n: i + 1, t, kind: kind[i], region: region[i], city, country, quality: quality.get(i) ?? r(), express: express.has(i), alt };
   });
 }
 
@@ -231,7 +249,7 @@ export function makeWave(seed) {
  * Points for a sleigh leaving with these presents, in the order they landed. Each right present
  * adds to the streak and scores 10 (30 if express and on time), times the streak multiplier; a
  * wrong one costs 20 and ends the streak.
- * @param {{ region: Region, expressOk: boolean }[]} load
+ * @param {{ region: Region, alt?: Region | null, expressOk: boolean }[]} load
  * @param {Region} route the sleigh's route
  * @param {number} cap places on a sleigh
  * @param {number} streak right presents in a row before this sleigh
@@ -239,7 +257,7 @@ export function makeWave(seed) {
 export function sleighPoints(load, route, cap, streak) {
   let right = 0, wrong = 0, express = 0, streakBonus = 0, points = 0;
   for (const p of load) {
-    if (p.region !== route) { wrong++; streak = 0; points += SCORE.wrong; continue; }
+    if (p.region !== route && p.alt !== route) { wrong++; streak = 0; points += SCORE.wrong; continue; }
     right++; streak++;
     const base = SCORE.delivered + (p.expressOk ? SCORE.express : 0);
     if (p.expressOk) express++;

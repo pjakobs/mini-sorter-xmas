@@ -107,7 +107,8 @@ function doCode(key) {
   const p = deskParcel;
   if (!p || !code(p, key)) return;
   play('click');
-  if (p.spec && REGIONS[p.spec.region] && routeAt(key, gameState().t).region !== p.spec.region) {
+  const to = routeAt(key, gameState().t).region;
+  if (p.spec && REGIONS[p.spec.region] && to !== p.spec.region && !(p.spec.alt && to === p.spec.alt.region)) {
     toast(p.spec.city + ' is not in ' + REGIONS[routeAt(key, gameState().t).region].name + '… that present is on its way to the wrong sleigh.', 'bad');
     play('buzz');
   }
@@ -467,6 +468,9 @@ function bindInfoPanel() {
   $('follow').addEventListener('click', () => select(null));
 }
 
+/** A present's city, or both cities for a double read @param {import('./wave.js').Spec} sp @param {string} sep */
+const cityOf = (sp, sep) => sp.alt ? sp.city + sep + sp.alt.city : sp.city;
+
 // ---------- No-read markers: a red tag with the city floats over every present that needs coding ----------
 // (the scanner couldn't read the barcode, but a person can read the address: that is what coding is)
 /** @param {string} city */
@@ -537,7 +541,7 @@ export function updateMarkers(dt) {
   for (const p of want) {
     let sp = markers.get(p);
     if (!sp) {
-      sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture(p.spec ? p.spec.city : ''), depthTest: false }));
+      sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture(p.spec ? cityOf(p.spec, ' / ') : ''), depthTest: false }));
       sp.renderOrder = 10;
       scene.add(sp);
       markers.set(p, sp);
@@ -667,15 +671,16 @@ export function refreshUI() {
   $('deskCount').className = 'pill ' + (q.length || st.outage ? 'closed' : 'none');
   $('deskEmpty').hidden = !!deskParcel;
   $('deskEmpty').textContent = st.outage ? 'Scanner rebooting: every present that passes it now lands here for coding.' : 'Every label read fine. Nothing to code.';
-  const next = q.filter(x => x !== deskParcel).slice(0, 3).map(x => x.spec ? x.spec.city : '?');
+  const next = q.filter(x => x !== deskParcel).slice(0, 3).map(x => x.spec ? cityOf(x.spec, ' or ') : '?');
   $('deskNext').hidden = !next.length;
   $('deskNext').textContent = 'Next: ' + next.join(', ') + (q.length > 4 ? ' …' : '');
   $('deskCard').hidden = !deskParcel;
   const p = deskParcel;
   if (p && p.spec) {
     $('deskId').textContent = pid(p) + (p.recirc ? ' · lap ' + (p.recirc + 1) : '');
-    $('deskCity').textContent = (p.spec.express ? '⚡ ' : '') + p.spec.city;
-    $('deskCountry').textContent = p.spec.country;
+    $('deskCity').textContent = (p.spec.express ? '⚡ ' : '') + cityOf(p.spec, ' or ');
+    $('deskCountry').textContent = p.spec.alt ? '🏷️🏷️ Double read: either sleigh is right' : p.spec.country;
+    $('deskCity').parentElement?.classList.toggle('double', !!p.spec.alt);
   }
   $('codeAName').textContent = REGIONS[routeAt('A', st.t).region].name;
   $('codeBName').textContent = REGIONS[routeAt('B', st.t).region].name;

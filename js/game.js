@@ -107,6 +107,14 @@ onInfeed('scanned', p => {
     tip('coal', { msg: 'Coal! Someone is on the naughty list. The scanner sends it to the coal bunker.', tone: 'info', sound: 'blip' });
     return;
   }
+  // A double read: two labels, so the scanner can't choose. Either sleigh is right.
+  if (sp.alt) {
+    p.noRead = true; g.score.noReads++;
+    tip('double',
+      { msg: '🏷️🏷️ Double read! Grandma and Grandpa both put a label on this one: ' + sp.city + ' and ' + sp.alt.city + '. Either sleigh is right; pick one at the coding desk.', tone: 'info', sound: 'blip' },
+      { msg: '🏷️🏷️ Another double read: ' + sp.city + ' or ' + sp.alt.city + '. Your choice!', tone: 'info', sound: 'blip' });
+    return;
+  }
   const outage = g.t < g.outageUntil;
   if (sp.kind === 'present' && (outage || sp.quality < noReadChance(settings.speed))) {
     p.noRead = true; g.score.noReads++;
@@ -170,7 +178,7 @@ export function dispatch(key) {
 function deliver(key, route, last) {
   const ps = takeBin(key);
   if (!ps.length) return 0;
-  const load = ps.map(p => ({ region: p.spec ? p.spec.region : route, expressOk: !!p.spec && p.spec.express && g.t <= p.spec.t + EXPRESS_SECS }));
+  const load = ps.map(p => ({ region: p.spec ? p.spec.region : route, alt: p.spec && p.spec.alt ? p.spec.alt.region : null, expressOk: !!p.spec && p.spec.express && g.t <= p.spec.t + EXPRESS_SECS }));
   const r = sleighPoints(load, route, CAP, g.streak);
   g.score.delivered += r.right;
   g.score.express += r.express;

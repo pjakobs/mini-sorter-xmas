@@ -209,6 +209,9 @@ button kbd { font-family: var(--font-mono); text-transform: none; letter-spacing
 .label-card .mono { font-family: var(--font-mono); font-size: 11px; color: var(--muted); grid-column: 1 / -1; }
 .label-card b { font-family: var(--font-display); font-size: 24px; line-height: 1.1; }
 .label-card #deskCountry { align-self: end; color: var(--muted); font-weight: 500; }
+/* A double read: both cities on one line, the note below */
+.label-card.double b { grid-column: 1 / -1; font-size: 21px; }
+.label-card.double #deskCountry { grid-column: 1 / -1; align-self: start; }
 .smudge { position: absolute; right: -10px; top: -14px; width: 70px; height: 50px; border-radius: 50%; background: radial-gradient(#6b4226cc, #6b422600 70%); pointer-events: none; }
 .code-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .code-btns button { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; padding: 7px 6px; }

@@ -105,6 +105,26 @@ test('incidents: the same kinds in the same windows every shift, in order, never
   }
 });
 
+test('two double reads a shift: an Americas present with a second label for sleigh A\'s region', () => {
+  for (const seed of SEEDS) {
+    const d = makeWave(seed).filter(p => p.alt);
+    assert.equal(d.length, RECIPE.doubles);
+    assert.deepEqual(d.map(p => [p.region, p.alt && p.alt.region]), [['AM', 'EU'], ['AM', 'AS']]);
+    for (const p of d) {
+      assert.ok(p.kind === 'present' && !p.express, 'a plain present');
+      assert.ok(p.quality >= noReadChance(10), 'its label reads fine at any speed, so the no-read count stays fixed');
+      assert.ok(p.alt && REGIONS[p.alt.region].cities.some(([c]) => c === p.alt?.city));
+      const leg = sleighFor(/** @type {import('../js/wave.js').Region} */ (p.alt && p.alt.region));
+      assert.ok(p.t >= leg.from && p.t < leg.until - (p.alt?.region === 'EU' ? EU_LEAD_SECS : LEAD_SECS), 'it can make either sleigh');
+    }
+  }
+  // Either sleigh is right
+  const dbl = { region: /** @type {const} */ ('AM'), alt: /** @type {const} */ ('EU'), expressOk: false };
+  assert.equal(sleighPoints([dbl], 'AM', 9, 0).right, 1);
+  assert.equal(sleighPoints([dbl], 'EU', 9, 0).right, 1);
+  assert.equal(sleighPoints([dbl], 'AS', 9, 0).wrong, 1);
+});
+
 test('a running start: the first presents are in the sack at 18:00', () => {
   assert.equal(ARRIVALS.filter(t => t === 0).length, START_LOAD);
   assert.ok(ARRIVALS.filter(t => t < 10).length >= START_LOAD + 2, 'and more follow straight away');
