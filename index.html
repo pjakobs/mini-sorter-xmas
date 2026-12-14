@@ -193,10 +193,10 @@
     <div class="end-cols">
       <div class="end-score">
         <p class="eyebrow">Shift over</p>
-        <h1><span id="endPoints">0</span> points</h1>
+        <h1><span id="endPoints">0</span> points <span class="best-tag" id="endNewBest" hidden>New best</span></h1>
+        <p class="sub" id="endBest"></p>
         <p class="lead" id="endVerdict"></p>
         <table class="breakdown"><tbody id="endRows"></tbody></table>
-        <p class="sub" id="endBest"></p>
         <div class="badges" id="endBadges"></div>
         <p class="sub" id="endBadgeNote"></p>
       </div>
@@ -207,12 +207,13 @@
           <input id="boardName" maxlength="20" placeholder="Your name" autocomplete="nickname" required>
           <button class="primary" type="submit">Post my score</button>
         </form>
+        <p class="would" id="boardWould" hidden></p>
         <p class="sub" id="boardMsg"></p>
         <table class="ranking"><tbody id="boardRows"></tbody></table>
         <button class="linkish" id="boardChange" hidden>Not you? Change your name</button>
       </section>
     </div>
-    <pre class="share" id="shareText"></pre>
+    <pre class="share" id="shareText" hidden></pre>
     <div class="row">
       <button id="copyBtn">Copy result</button>
       <button class="primary" id="againBtn">Play again</button>

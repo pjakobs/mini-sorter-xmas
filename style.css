@@ -346,11 +346,22 @@ button.linkish { border: none; background: none; padding: 0; color: var(--muted)
 #boardCard .card { width: min(440px, 100%); }
 
 /* Achievements on the end card */
-.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 14px; background: var(--field); border: 1px solid var(--line); font-size: 13px; cursor: help; }
-.badge i { font-style: normal; font-size: 17px; filter: grayscale(1); opacity: 0.35; }
-.badge.had i { filter: none; opacity: 0.6; }
+.badges { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 2px; }
+.badge { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 3px 6px; border-radius: 8px;
+  background: var(--field); border: 1px solid var(--line); cursor: help; text-align: center; }
+.badge i { font-style: normal; font-size: 22px; line-height: 1; filter: grayscale(1); opacity: 0.3; }
+.badge b { font-size: 11px; font-weight: 600; line-height: 1.15; color: var(--muted); opacity: 0.7; }
+.badge.had i { filter: none; opacity: 0.55; }
 .badge.on { background: #fff6d8; border-color: var(--gold); }
 .badge.on i { filter: none; opacity: 1; }
-.badge b { font-weight: 600; }
-.badge em { font-style: normal; font-size: 10px; font-weight: 700; color: #fff; background: var(--stop); border-radius: 8px; padding: 1px 6px; }
+.badge.on b { color: var(--ink); opacity: 1; }
+.badge em { position: absolute; top: -7px; right: -4px; font-style: normal; font-size: 9px; font-weight: 700; text-transform: uppercase; color: #fff; background: var(--stop); border-radius: 8px; padding: 1px 5px; }
+#endBadgeNote { margin-top: -4px; font-size: 12px; }
+/* End card polish */
+.breakdown tr.zero td { color: var(--muted); opacity: 0.55; }
+.breakdown tr.cost td.num:last-child { color: var(--stop); font-weight: 600; }
+.best-tag { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 3px 9px; border-radius: 6px; background: var(--gold); color: #1a2330;
+  font-family: var(--font-display); font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; }
+#endBest { margin-top: -8px; }
+.would { margin: 0; font-weight: 600; }
+.ranking tr.ghost td { background: rgba(232, 184, 48, 0.12); border: 1px dashed var(--gold); border-left: none; border-right: none; font-style: italic; }

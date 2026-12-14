@@ -230,8 +230,13 @@ function bindCards() {
     location.href = u.toString();
   });
   $('copyBtn').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('shareText').textContent || ''); $('copyBtn').textContent = 'Copied ✓'; }
-    catch { $('copyBtn').textContent = 'Select the text and copy it'; }
+    // The text stays hidden unless copying fails: then it shows, selected, to copy by hand
+    try { await navigator.clipboard.writeText($('shareText').textContent || ''); $('copyBtn').textContent = 'Copied ✓ Paste it in the team chat'; }
+    catch {
+      $('shareText').hidden = false;
+      getSelection()?.selectAllChildren($('shareText'));
+      $('copyBtn').textContent = 'Copy the text above';
+    }
   });
 }
 
@@ -254,6 +259,7 @@ function askName() {
 async function post() {
   if (!finalScore) return;
   $('boardForm').hidden = true;
+  $('boardWould').hidden = true;
   $('boardMsg').textContent = 'Posting your score…';
   try {
     const r = await postScore(finalScore.points, finalScore.score);
@@ -267,11 +273,23 @@ async function post() {
     if (/name/i.test($('boardMsg').textContent || '')) askName();
   }
 }
-/** The top 10, and your own row below them if you are further down @param {HTMLElement} tbody @param {import('./leaderboard.js').Ranking} r */
-function renderRows(tbody, r) {
+/**
+ * The top 10, and your own row below them if you are further down. With ghost, a dashed "you?"
+ * row shows where an unposted score would land.
+ * @param {HTMLElement} tbody
+ * @param {import('./leaderboard.js').Ranking} r
+ * @param {{ rank: number, points: number } | null} [ghost]
+ */
+function renderRows(tbody, r, ghost = null) {
+  // Rows below a ghost move down one place
   /** @param {import('./leaderboard.js').Row} x */
-  const row = x => `<tr class="${x.me ? 'me' : ''}"><td class="r">${x.rank}</td><td>${esc(x.name)}</td><td class="p">${x.points.toLocaleString('en-US')}</td></tr>`;
-  let html = r.top.map(row).join('');
+  const row = x => `<tr class="${x.me ? 'me' : ''}"><td class="r">${ghost && x.rank >= ghost.rank ? x.rank + 1 : x.rank}</td><td>${esc(x.name)}</td><td class="p">${x.points.toLocaleString('en-US')}</td></tr>`;
+  const rows = r.top.map(row);
+  if (ghost) {
+    rows.splice(ghost.rank - 1, 0, `<tr class="ghost"><td class="r">${ghost.rank}</td><td>You?</td><td class="p">${ghost.points.toLocaleString('en-US')}</td></tr>`);
+    if (rows.length > 10) rows.length = 10;
+  }
+  let html = rows.join('');
   if (r.me && r.me.rank > r.top.length) html += '<tr class="gap"><td colspan="3">⋯</td></tr>' + row(r.me);
   tbody.innerHTML = html;
 }
@@ -344,20 +362,22 @@ function showEnd() {
     ['Missed Christmas', s.missed + ' × −' + -SCORE.missed, s.missed * SCORE.missed],
     ['Laps', s.laps + ' × −' + -SCORE.lap, s.laps * SCORE.lap],
   ];
+  // Rows that scored nothing are dimmed; rows that cost points are red
   $('endRows').innerHTML = rows.map(([name, how, pts]) =>
-    `<tr><td>${name}</td><td class="num">${how}</td><td class="num">${pts > 0 ? '+' : pts < 0 ? '−' : ''}${Math.abs(pts)}</td></tr>`).join('')
+    `<tr class="${pts === 0 ? 'zero' : pts < 0 ? 'cost' : ''}"><td>${name}</td><td class="num">${how}</td><td class="num">${pts > 0 ? '+' : pts < 0 ? '−' : ''}${Math.abs(pts)}</td></tr>`).join('')
     + `<tr class="sub-row"><td colspan="3">Also: ${s.noReads} no-reads (${s.coded} coded by hand), ${s.coal} coal, ${s.ponies} ${s.ponies === 1 ? 'pony' : 'ponies'}</td></tr>`;
   $('endBest').textContent = before == null ? 'Your first shift.'
-    : pts > before ? 'A new personal best! (was ' + before + ')' : 'Your best so far: ' + before;
+    : pts > before ? 'Your best was ' + before + '.' : 'Your best so far: ' + before + '.';
+  $('endNewBest').hidden = !(before != null && pts > before);
   // Achievements: this shift's light up (NEW! the first time), the others are grey with how to earn them
   const had = loadBadges(), got = st.achievements, all = saveBadges([...had, ...got]);
   $('endBadges').innerHTML = ACHIEVEMENTS.map(a => {
     const on = got.includes(a.id), fresh = on && !had.includes(a.id);
     return `<span class="badge${on ? ' on' : had.includes(a.id) ? ' had' : ''}" title="${esc(a.name + ': ' + a.how)}">`
-      + `<i>${a.icon}</i>${on ? `<b>${esc(a.name)}</b>` : ''}${fresh ? '<em>NEW!</em>' : ''}</span>`;
+      + `${fresh ? '<em>New</em>' : ''}<i>${a.icon}</i><b>${esc(a.name)}</b></span>`;
   }).join('');
   $('endBadgeNote').textContent = all.length + ' of ' + ACHIEVEMENTS.length + ' achievements earned'
-    + (all.length < ACHIEVEMENTS.length ? '. Hover a grey one to see how.' : '. All of them! 🎄');
+    + (all.length < ACHIEVEMENTS.length ? ' · hover one to see how' : ' · all of them! 🎄');
   const url = location.origin + location.pathname;
   shareBase = `🎄 North Pole Sort Centre · ${pts} pts\n`
     + `🛷 ${s.delivered} delivered · ❌ ${s.wrong} wrong · ⏰ ${s.missed} missed · 🔥 ${s.bestStreak} streak · 🧝 ${s.elves}/${s.elvesSeen}`
@@ -366,7 +386,24 @@ function showEnd() {
   setShare('');
   $('endCard').hidden = false;
   finalScore = { points: pts, score: s };
-  if (player().name) post(); else askName();
+  if (player().name) post(); else { askName(); preview(pts); }
+}
+/**
+ * Before you post: the top 10 already, and where this score would land
+ * @param {number} pts
+ */
+function preview(pts) {
+  fetchRanking().then(r => {
+    if (!$('boardForm').hidden) {
+      const above = r.top.filter(x => x.points >= pts).length;
+      const rank = above < 10 ? above + 1 : null;
+      $('boardWould').textContent = !r.players ? 'Nobody is on the board yet: you’d be #1!'
+        : rank ? pts.toLocaleString('en-US') + ' points would be #' + rank + ' of ' + (r.players + 1) + '.'
+        : pts.toLocaleString('en-US') + ' points: just outside the top 10.';
+      $('boardWould').hidden = false;
+      renderRows($('boardRows'), r, rank ? { rank, points: pts } : null);
+    }
+  }).catch(() => { /* no leaderboard here: the form alone */ });
 }
 
 // ---------- Present information panel ----------
