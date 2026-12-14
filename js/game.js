@@ -18,12 +18,12 @@ import { SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGI
 /** @typedef {import('./wave.js').Region} Region */
 /** @typedef {'ready' | 'playing' | 'ending' | 'over'} Phase */
 /** loading: at the chute taking presents · away: flying, back at `back` · gone: the last one has left
- * @typedef {{ mode: 'loading' | 'away' | 'gone', back: number, region: Region, closing: { region: Region, until: number } | null, jingled?: boolean }} SleighState */
+ * @typedef {{ mode: 'loading' | 'away' | 'gone', back: number, region: Region, closing: { region: Region, until: number } | null }} SleighState */
 /** @typedef {import('./wave.js').Incident} Incident */
 /**
  * Something the player should see or hear: a toast (msg), a big banner for an incident, points
  * floating up from a spot in the 3D view (a sleigh or the elf), and an optional sound
- * @typedef {{ msg?: string, tone: 'good' | 'bad' | 'info', sound?: 'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'elf' | 'alarm' | 'jingle',
+ * @typedef {{ msg?: string, tone: 'good' | 'bad' | 'info', sound?: 'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'elf' | 'alarm',
  *   banner?: { title: string, sub: string, log: string }, float?: { at: THREE.Vector3, text: string } }} GameEvent
  */
 
@@ -195,7 +195,6 @@ function sendAway(key) {
   const sl = g.sleighs[key];
   if (sl.mode === 'away') return;
   sl.mode = 'away';
-  sl.jingled = false;
   sl.back = g.t + AWAY_SECS;
   setChuteOpen(key, false);
   launchSleigh(key, AWAY_SECS);
@@ -288,9 +287,6 @@ export function updateGame(dt) {
       emit({ msg: 'The ' + COLOUR[key] + ' sleigh now loads for ' + regionName(sl.region) + ' 🌏 It leaves at ' + clockText(routeAt(key, g.t).until) + '.', tone: 'info' });
       if (n && sl.mode === 'loading') sendAway(key);
       else if (sl.mode === 'loading') setChuteOpen(key, true);
-    }
-    if (sl.mode === 'away' && g.t >= sl.back - 0.5) {
-      if (!sl.jingled) { sl.jingled = true; emit({ tone: 'info', sound: 'jingle' }); } // it is just touching down
     }
     if (sl.mode === 'away' && g.t >= sl.back) {
       sl.mode = 'loading';
