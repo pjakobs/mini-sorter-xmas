@@ -151,6 +151,7 @@ function bindControls() {
     unlockAudio();
     if (e.target instanceof HTMLInputElement && (e.target.type !== 'range' || !e.key.startsWith('Arrow'))) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!$('boardCard').hidden && !['l', 'L', 'Escape', 'm', 'M'].includes(e.key)) return;
     // Left and right as on screen: the Americas sleigh (B) is on the left, sleigh A on the right
     const k = e.key.toLowerCase();
     if (k === 'a') doDispatch('B');
@@ -159,6 +160,8 @@ function bindControls() {
     else if (e.key === 'ArrowRight') { e.preventDefault(); doCode('A'); }
     else if (k === 'm') { setMuted(!isMuted()); showMute(); }
     else if (k === 'e') toggleEngineer();
+    else if (k === 'l') { if ($('boardCard').hidden) openBoard(); else closeBoard(); }
+    else if (e.key === 'Escape' && !$('boardCard').hidden) closeBoard();
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setSpeed(settings.speed + (e.key === 'ArrowUp' ? 0.1 : -0.1)); }
     else if ((e.key === 'Enter' || e.key === ' ') && gameState().phase === 'ready') { e.preventDefault(); begin(); }
     else return;
@@ -187,7 +190,7 @@ function bindCards() {
   fetchRanking(SEED).then(r => {
     const top = r.top[0];
     if (!top) return;
-    $('startLeader').textContent = '🏆 Today’s best: ' + top.name + (top.team ? ' (' + top.team + ')' : '') + ' with ' + top.points.toLocaleString('en-US') + ' points · ' + r.players + (r.players === 1 ? ' player' : ' players') + ' so far';
+    $('startLeader').textContent = '🏆 Today’s best: ' + top.name + ' with ' + top.points.toLocaleString('en-US') + ' points · ' + r.players + (r.players === 1 ? ' player' : ' players') + ' so far';
     $('startLeader').hidden = false;
   }).catch(() => { /* no leaderboard here: just the personal best */ });
   bindBoard();
@@ -213,7 +216,6 @@ function setShare(extra) {
 function askName() {
   const p = player();
   $('boardName', HTMLInputElement).value = p.name;
-  $('boardTeam', HTMLInputElement).value = p.team;
   $('boardForm').hidden = false;
   $('boardChange').hidden = true;
   $('boardMsg').textContent = '';
@@ -225,10 +227,9 @@ async function post() {
   $('boardMsg').textContent = 'Posting your score…';
   try {
     const r = await postScore(SEED, finalScore.points, finalScore.score);
-    renderBoard(r);
+    renderRows($('boardRows'), r);
     const me = r.me;
-    const p = player();
-    $('boardMsg').textContent = me ? 'As ' + p.name + (p.team ? ' (' + p.team + ')' : '') + ': your best today is #' + me.rank + ' of ' + r.players + '.' : '';
+    $('boardMsg').textContent = me ? 'As ' + player().name + ': your best today is #' + me.rank + ' of ' + r.players + '.' : '';
     if (me) setShare('🏆 #' + me.rank + ' of ' + r.players + ' today');
     $('boardChange').hidden = false;
   } catch (err) {
@@ -236,26 +237,51 @@ async function post() {
     if (/name/i.test($('boardMsg').textContent || '')) askName();
   }
 }
-/** @param {import('./leaderboard.js').Ranking} r */
-function renderBoard(r) {
+/** The top 10, and your own row below them if you are further down @param {HTMLElement} tbody @param {import('./leaderboard.js').Ranking} r */
+function renderRows(tbody, r) {
   /** @param {import('./leaderboard.js').Row} x */
-  const row = x => `<tr class="${x.me ? 'me' : ''}"><td class="r">${x.rank}</td><td>${esc(x.name)}</td><td class="t">${esc(x.team)}</td><td class="p">${x.points.toLocaleString('en-US')}</td></tr>`;
+  const row = x => `<tr class="${x.me ? 'me' : ''}"><td class="r">${x.rank}</td><td>${esc(x.name)}</td><td class="p">${x.points.toLocaleString('en-US')}</td></tr>`;
   let html = r.top.map(row).join('');
-  if (r.me && r.me.rank > r.top.length) html += '<tr class="gap"><td colspan="4">⋯</td></tr>' + row(r.me);
-  $('boardRows').innerHTML = html;
-  $('boardTeams').innerHTML = r.teams.length
-    ? 'Teams, by their best player: ' + r.teams.map((t, i) => `<b>${i + 1}. ${esc(t.team)}</b> ${t.best.toLocaleString('en-US')} (${t.players})`).join(' · ')
-    : '';
+  if (r.me && r.me.rank > r.top.length) html += '<tr class="gap"><td colspan="3">⋯</td></tr>' + row(r.me);
+  tbody.innerHTML = html;
+}
+
+// The leaderboard card, any time: from the start card, the 🏆 button or L. It pauses a shift.
+let paused = false;
+/** The shift stands still while the leaderboard card is open */
+export const isPaused = () => paused;
+function openBoard() {
+  if (!$('endCard').hidden) return; // the end card shows the board already
+  paused = gameState().phase === 'playing';
+  $('boardCard').hidden = false;
+  $('boardCardMsg').textContent = 'Loading…' + (paused ? ' (the shift is paused)' : '');
+  $('boardCardRows').innerHTML = '';
+  fetchRanking(SEED).then(r => {
+    $('boardCardMsg').textContent = (r.players ? r.players + (r.players === 1 ? ' player' : ' players') + ' today, each with their best score.' : 'No scores yet today. Be the first!')
+      + (r.me ? ' You’re #' + r.me.rank + '.' : '') + (paused ? ' The shift is paused.' : '');
+    renderRows($('boardCardRows'), r);
+  }).catch(err => {
+    $('boardCardMsg').textContent = (err instanceof Error ? err.message : 'The leaderboard is not available') + '.';
+  });
+  $('boardClose').focus();
+}
+function closeBoard() {
+  $('boardCard').hidden = true;
+  paused = false;
 }
 function bindBoard() {
+  $('boardDay').textContent = DAY;
   $('boardForm').addEventListener('submit', e => {
     e.preventDefault();
     const name = $('boardName', HTMLInputElement).value.trim();
     if (!name) return;
-    setPlayer(name.slice(0, 20), $('boardTeam', HTMLInputElement).value.trim().slice(0, 20));
+    setPlayer(Array.from(name).slice(0, 20).join(''));
     post();
   });
   $('boardChange').addEventListener('click', askName);
+  $('boardBtn').addEventListener('click', () => ($('boardCard').hidden ? openBoard() : closeBoard()));
+  $('startBoard').addEventListener('click', openBoard);
+  $('boardClose').addEventListener('click', closeBoard);
 }
 
 let ended = false;

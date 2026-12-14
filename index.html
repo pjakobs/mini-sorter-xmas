@@ -32,6 +32,7 @@
     <div class="row">
       <p class="eyebrow">Christmas Eve · <span id="shiftDay">—</span></p>
       <span class="icons">
+        <button class="icon" id="boardBtn" aria-label="Today’s leaderboard" title="Today’s leaderboard (L)">🏆</button>
         <button class="icon off" id="engineer" aria-label="Engineer view off" title="Engineer view: scale, scanner and light grid readings (E)">🔧</button>
         <button class="icon" id="music" aria-label="Music on" title="Background music on/off">🎵</button>
         <button class="icon" id="mute" aria-label="Sound on" title="All sound on/off (M)">🔔</button>
@@ -169,6 +170,17 @@
     <button class="primary" id="startBtn">Start shift</button>
     <p class="sub" id="startBest"></p>
     <p class="sub leader" id="startLeader" hidden></p>
+    <button class="linkish" id="startBoard">See today’s leaderboard</button>
+  </div>
+</div>
+
+<div class="overlay" id="boardCard" hidden>
+  <div class="card">
+    <p class="eyebrow">Christmas Eve · <span id="boardDay">—</span></p>
+    <h1>Today’s leaderboard</h1>
+    <p class="sub" id="boardCardMsg">Loading…</p>
+    <table class="ranking"><tbody id="boardCardRows"></tbody></table>
+    <button class="primary" id="boardClose">Close</button>
   </div>
 </div>
 
@@ -185,15 +197,13 @@
       <section class="board" id="board">
         <h2>Today’s leaderboard</h2>
         <form id="boardForm" hidden>
-          <p class="sub">Put your score on today’s board. Your name and team are remembered in this browser.</p>
+          <p class="sub">Put your score on today’s board. Your name is remembered in this browser.</p>
           <input id="boardName" maxlength="20" placeholder="Your name" autocomplete="nickname" required>
-          <input id="boardTeam" maxlength="20" placeholder="Team (optional)">
           <button class="primary" type="submit">Post my score</button>
         </form>
         <p class="sub" id="boardMsg"></p>
         <table class="ranking"><tbody id="boardRows"></tbody></table>
-        <div class="teams" id="boardTeams"></div>
-        <button class="linkish" id="boardChange" hidden>Not you? Change name or team</button>
+        <button class="linkish" id="boardChange" hidden>Not you? Change your name</button>
       </section>
     </div>
     <pre class="share" id="shareText"></pre>

@@ -21,7 +21,7 @@ Points: delivered +10 (express +20 more), full sleigh +20, elf +15, wrong sleigh
 
 Everyone gets the same presents, incidents and elves on the same day (all seeded with the date), so scores can be compared.
 
-**Daily leaderboard.** At the end of a shift you put your score on today's board with a name and an optional team (remembered in the browser; asked once). The end card shows today's top 10, where you stand, and the teams ranked by their best player; the start card shows today's leader. Each player counts with their best score of the day. The server checks every score against the day's shift (counts that can't happen, points that don't add up) before saving it. Names and teams are visible to anyone with the link. The end card also has a line to paste in the team chat, including your rank. `?seed=20261224` plays another day's shift; `?go` starts straight away (Play again uses it).
+**Daily leaderboard.** At the end of a shift you put your score on today's board with a name (remembered in the browser; asked once). The end card shows today's top 10 and where you stand; the start card shows today's leader. You can open the leaderboard any time from the start card, the 🏆 button or `L`; during a shift that pauses it. Each player counts with their best score of the day. The server checks every score against the day's shift (counts that can't happen, points that don't add up) before saving it. Names are visible to anyone with the link. The end card also has a line to paste in the team chat, including your rank. `?seed=20261224` plays another day's shift; `?go` starts straight away (Play again uses it).
 
 ## Run
 
@@ -50,7 +50,7 @@ which are only used for checking. Needs Node 22 or newer.
 
 - The type check uses the JSDoc type comments in the code and the settings in `tsconfig.json`
   (`checkJs`, `strict`). Nothing is compiled: the browser and Vercel serve the `.js` files as they are.
-- `tests/board.test.js` checks the leaderboard's server logic (validating scores, ranking players and teams, saving and reading back) with an in-memory store.
+- `tests/board.test.js` checks the leaderboard's server logic (validating scores, ranking players, saving and reading back) with an in-memory store.
 - `tests/layout.test.js` checks the loop geometry and `tests/wave.test.js` the game rules (clock, routes, points and streaks, the seeded wave and incidents), both in Node.
 - `tests/sim.test.js` runs sorter scenarios from `tests/sim.html` in headless Chrome: parcels pass all three infeed stations and reach the right chute, a closed chute makes parcels go round again, a full bin stops taking parcels, and nothing moves onto the loop when the sorter is stopped.
 - `tests/game.test.js` plays whole shifts in `tests/game.html` with a scripted player: a careful one, nobody at the console, one who codes every no-read wrong, and one at top speed. It checks the score, that every present is accounted for, and that the leaderboard server accepts each real result.
@@ -83,7 +83,7 @@ GitHub runs `npm test` on every push and pull request (`.github/workflows/test.y
 | `js/music.js` | The background ambience: slow chords, chimes and distant sleigh bells, with a room reverb |
 | `js/simulation.js` | One simulation step, shared by the animation loop and the tests |
 | `js/main.js` | Startup and the animation loop |
-| `js/leaderboard.js` | The browser side of the leaderboard: player id, name and team, posting a score, fetching the ranking |
+| `js/leaderboard.js` | The browser side of the leaderboard: player id and name, posting a score, fetching the ranking |
 | `api/scores.js` | Server function `/api/scores` on Vercel: GET the day's ranking, POST a score (Vercel Blob) |
 | `api/_board.js` | The leaderboard's logic: checking a score against the day's shift, the ranking, file names |
 | `tests/` | `npm test` (not deployed; see `.vercelignore`) |

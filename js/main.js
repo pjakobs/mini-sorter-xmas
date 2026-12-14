@@ -1,7 +1,7 @@
 // Startup and the animation loop.
 import { renderer, scene, camera, controls, resize, updateDecor } from './scene.js';
 import { step } from './simulation.js';
-import { initUI, refreshUI, tickGame, updateMarkers } from './ui.js';
+import { initUI, refreshUI, tickGame, updateMarkers, isPaused } from './ui.js';
 
 window.addEventListener('resize', resize);
 resize();
@@ -12,8 +12,10 @@ let last = performance.now(), uiTimer = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  step(dt);
-  tickGame(dt);
+  if (!isPaused()) { // the leaderboard card pauses the shift
+    step(dt);
+    tickGame(dt);
+  }
   updateMarkers(dt);
   updateDecor(dt);
   uiTimer += dt;

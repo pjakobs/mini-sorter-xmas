@@ -18,7 +18,7 @@ function shift(over = {}) {
   return { day: DAY, points, score };
 }
 /** @param {string} playerId @param {string} name @param {string} team @param {Partial<Record<string, number>>} [over] */
-const body = (playerId, name, team, over) => ({ ...shift(over), playerId, name, team });
+const body = (playerId, name, team, over) => ({ ...shift(over), playerId, name });
 
 function memoryStore() {
   /** @type {Map<string, string>} */
@@ -52,29 +52,29 @@ test('scores that do not fit the day are refused', () => {
 
 test('names are cleaned, and survive the trip through a file name, emoji and all', () => {
   assert.equal(cleanName('  Jürgen   <b>the</b> 🎅 Elf of the Year 2026 '), 'Jürgen bthe/b 🎅 Elf');
-  const e = { playerId: 'abcdefgh12', name: 'Jürgen 🎅', team: 'Team Ö & Co', points: -42, at: 1797248931013 };
+  const e = { playerId: 'abcdefgh12', name: 'Jürgen 🎅', points: -42, at: 1797248931013 };
   assert.deepEqual(parsePath(entryPath(DAY, e)), e);
   assert.equal(parsePath('scores/20261224/../../etc.json'), null);
 });
 
-test('the ranking takes each player’s best, earlier wins a tie, and ranks teams by their best player', () => {
+test('the ranking takes each player’s best, and earlier wins a tie', () => {
   /** @type {import('../api/_board.js').Entry[]} */
   const entries = [
-    { playerId: 'aaaaaaaa', name: 'Anna', team: 'Loop', points: 900, at: 1 },
-    { playerId: 'aaaaaaaa', name: 'Anna', team: 'Loop', points: 1200, at: 2 },
-    { playerId: 'bbbbbbbb', name: 'Bas', team: 'loop', points: 1200, at: 3 },
-    { playerId: 'cccccccc', name: 'Cor', team: 'Infeed', points: 1300, at: 4 },
-    { playerId: 'dddddddd', name: 'Dirk', team: '', points: 100, at: 5 },
+    { playerId: 'aaaaaaaa', name: 'Anna', points: 900, at: 1 },
+    { playerId: 'aaaaaaaa', name: 'Anna', points: 1200, at: 2 },
+    { playerId: 'bbbbbbbb', name: 'Bas', points: 1200, at: 3 },
+    { playerId: 'cccccccc', name: 'Cor', points: 1300, at: 4 },
+    { playerId: 'dddddddd', name: 'Dirk', points: 100, at: 5 },
+    { playerId: 'dddddddd', name: 'Dirk K.', points: 50, at: 6 },
   ];
   const r = rank(entries, 'bbbbbbbb');
   assert.equal(r.players, 4);
-  assert.deepEqual(r.top.map(x => [x.rank, x.name, x.points]), [[1, 'Cor', 1300], [2, 'Anna', 1200], [3, 'Bas', 1200], [4, 'Dirk', 100]]);
-  assert.deepEqual(r.me, { rank: 3, name: 'Bas', team: 'loop', points: 1200, me: true });
-  assert.deepEqual(r.teams.map(t => [t.team, t.best, t.players]), [['Infeed', 1300, 1], ['Loop', 1200, 2]]);
+  assert.deepEqual(r.top.map(x => [x.rank, x.name, x.points]), [[1, 'Cor', 1300], [2, 'Anna', 1200], [3, 'Bas', 1200], [4, 'Dirk K.', 100]], 'the latest name counts');
+  assert.deepEqual(r.me, { rank: 3, name: 'Bas', points: 1200, me: true });
 });
 
 test('beyond the top 10 the ranking still says where you are', () => {
-  const entries = Array.from({ length: 14 }, (_, i) => ({ playerId: 'player' + String(i).padStart(2, '0'), name: 'P' + i, team: '', points: 1000 - i * 10, at: i }));
+  const entries = Array.from({ length: 14 }, (_, i) => ({ playerId: 'player' + String(i).padStart(2, '0'), name: 'P' + i, points: 1000 - i * 10, at: i }));
   const r = rank(entries, 'player13');
   assert.equal(r.top.length, 10);
   assert.equal(r.me?.rank, 14);

@@ -260,12 +260,9 @@ button kbd { font-family: var(--font-mono); text-transform: none; letter-spacing
 .ranking { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ranking td { padding: 4px 4px; border-top: 1px solid var(--line); }
 .ranking td.r { width: 2.2em; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
-.ranking td.t { color: var(--muted); font-size: 12px; }
 .ranking td.p { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .ranking tr.me td { background: rgba(232, 184, 48, 0.25); font-weight: 600; }
 .ranking tr.gap td { color: var(--muted); text-align: center; border-top: none; padding: 0; }
-.teams { font-size: 12px; color: var(--muted); line-height: 1.5; }
-.teams b { color: var(--ink); }
 button.linkish { border: none; background: none; padding: 0; color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 12px; align-self: flex-start; }
 .leader { color: var(--ink); font-weight: 600; }
 /* ---------- (cards) ---------- */
@@ -333,3 +330,6 @@ button.linkish { border: none; background: none; padding: 0; color: var(--muted)
 }
 .sleigh .row { flex-wrap: wrap; gap: 4px; }
 .sleigh [data-role="route"] { white-space: nowrap; }
+
+#boardCard { z-index: 9; }
+#boardCard .card { width: min(440px, 100%); }
