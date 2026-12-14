@@ -1,7 +1,7 @@
 // Unit tests for the game's rules. wave.js has no Three.js or DOM, so these run straight in Node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWave, makeIncidents, clockText, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, newSeed, prng, RECIPE, ARRIVALS, RUSH, SHIFT_SECS, LAST_ARRIVAL, LEAD_SECS, EU_LEAD_SECS, REGIONS } from '../js/wave.js';
+import { makeWave, makeIncidents, clockText, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, newSeed, prng, RECIPE, ARRIVALS, RUSH, START_LOAD, SHIFT_SECS, LAST_ARRIVAL, LEAD_SECS, EU_LEAD_SECS, REGIONS } from '../js/wave.js';
 
 test('the clock runs from 18:00 to midnight in a three-minute shift', () => {
   assert.equal(clockText(0), '18:00');
@@ -40,7 +40,7 @@ test('every shift has exactly the same ingredients, so the best possible score i
 
 test('the presents build up, arrive in order and in time for their sleighs', () => {
   assert.ok(ARRIVALS.length >= 60 && ARRIVALS.length <= 85, `${ARRIVALS.length} arrivals`);
-  for (let i = 1; i < ARRIVALS.length; i++) assert.ok(ARRIVALS[i] > ARRIVALS[i - 1]);
+  for (let i = 1; i < ARRIVALS.length; i++) assert.ok(ARRIVALS[i] >= ARRIVALS[i - 1]); // the running start arrives together
   assert.ok(ARRIVALS[ARRIVALS.length - 1] < LAST_ARRIVAL);
   assert.ok(ARRIVALS.filter(t => t >= 100 && t < 160).length > ARRIVALS.filter(t => t < 60).length, 'busier late than early');
   for (const seed of SEEDS) {
@@ -96,13 +96,18 @@ test('incidents: the same kinds in the same windows every shift, in order, never
     assert.deepEqual(inc.map(i => i.kind), ['elf', 'outage', 'rush', 'elf', 'outage', 'outage', 'elf']);
     assert.deepEqual(inc.filter(i => i.kind === 'elf').map(i => i.spot), ['present', 'present', 'present'], 'the elf rides presents');
     assert.deepEqual(inc.find(i => i.kind === 'rush'), { ...RUSH }, 'the rush is always at the same moment');
-    assert.ok(inc[0].t >= 30);
+    assert.ok(inc[0].kind === 'elf' && inc[0].t >= 15 && inc[0].t <= 21, 'the first elf comes early');
     for (let i = 1; i < inc.length; i++) assert.ok(inc[i].t >= inc[i - 1].t + inc[i - 1].len, `seed ${seed}: incident ${i} overlaps`);
     assert.ok(inc[inc.length - 1].t + inc[inc.length - 1].len < SHIFT_SECS);
     for (const o of inc.filter(i => i.kind === 'outage')) {
       assert.ok(o.t + o.len <= LAST_ARRIVAL, `seed ${seed}: a scanner reboot at ${o.t} s would find no presents left to scan`);
     }
   }
+});
+
+test('a running start: the first presents are in the sack at 18:00', () => {
+  assert.equal(ARRIVALS.filter(t => t === 0).length, START_LOAD);
+  assert.ok(ARRIVALS.filter(t => t < 10).length >= START_LOAD + 2, 'and more follow straight away');
 });
 
 test('the rush brings more presents in its window', () => {

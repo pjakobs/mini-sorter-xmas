@@ -128,7 +128,7 @@ export const newSeed = () => (Math.floor(Math.random() * 0x7fffffff) + 1);
 
 /**
  * Something that happens during the shift. Every shift has the same ones in the same time windows;
- * only the exact moments vary. They never overlap and none comes in the first 30 seconds.
+ * only the exact moments vary. They never overlap; the first elf comes early, so something happens soon.
  * outage: the scanner reboots and every label is a no-read · rush: last-minute shoppers, presents
  * arrive more than twice as fast · elf: an elf hides somewhere for ELF_SECS (spot says where)
  * @typedef {{ kind: 'outage' | 'rush' | 'elf', t: number, len: number, spot?: 'present' | 'sleigh' | 'robot' }} Incident
@@ -151,7 +151,7 @@ export function makeIncidents(seed) {
   /** @type {('present' | 'sleigh' | 'robot')[]} */
   const spots = ['present', 'present', 'present'];
   return [
-    { kind: 'elf', t: at(32, 42), len: ELF_SECS, spot: spots[0] },
+    { kind: 'elf', t: at(15, 21), len: ELF_SECS, spot: spots[0] }, // the running start puts presents on the loop by then
     { kind: 'outage', t: at(52, 60), len: OUTAGE_SECS },
     { ...RUSH },
     { kind: 'elf', t: at(96, 104), len: ELF_SECS, spot: spots[1] },
@@ -168,10 +168,13 @@ export function makeIncidents(seed) {
  * @typedef {{ n: number, t: number, kind: Kind, region: Region, city: string, country: string, quality: number, express: boolean }} Spec
  */
 
-/** When presents arrive: the same in every shift, building up over the evening, with the rush */
+/** Presents already in Santa's sack at 18:00, so the sorter is busy from the first seconds */
+export const START_LOAD = 6;
+
+/** When presents arrive: a running start, then the same in every shift, building up over the evening, with the rush */
 export const ARRIVALS = Object.freeze((() => {
   /** @type {number[]} */
-  const times = [];
+  const times = Array(START_LOAD).fill(0);
   for (let t = 1.5; t < LAST_ARRIVAL; t += 60 / arrivalRate(t, RUSH)) times.push(Math.round(t * 100) / 100);
   return times;
 })());
