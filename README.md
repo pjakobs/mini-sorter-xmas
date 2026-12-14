@@ -8,7 +8,7 @@ It is 18:00 on Christmas Eve and the sleighs leave at midnight. Presents arrive 
 - **Dispatch the sleighs** (`A` left, `D` right). Each holds 9 presents; a full one earns a bonus. While a sleigh is full or away delivering (6 s), its presents go round again.
 - **Code the no-reads** (`←` / `→`). Cocoa on a label means the scanner can't read it; it goes round until you send it left or right from the coding desk. You get the city, so you need to know your geography.
 - **Choose a speed** (slider or `↑` / `↓`). A faster sorter moves presents sooner but blurs more labels.
-- **Engineer view** (`E` or 🔧, or click a present): the panel with the scale, scanner and light-grid readings. Hidden by default, so the screen stays a game screen.
+- **Engineer view** (`E` or 🔧): the panel with the scale, scanner and light-grid readings; while it is open, clicking a present shows that present's readings. Hidden by default, so the screen stays a game screen.
 - **Keep your streak.** Right presents in a row count double from the 5th and triple from the 12th. A wrong sleigh, a missed present or one that goes round again breaks it.
 - **Express presents** (gold, ⚡) score triple if their sleigh leaves within 45 s of their arrival: dispatch early, or wait for a full sleigh?
 - **Incidents:** the scanner reboots twice (every label a no-read for 8 s) and there is a rush of last-minute shoppers before Europe's last sleigh.

@@ -8,7 +8,7 @@ import { throwSnowball, updateSnow } from './snow.js';
 import { updateFx } from './fx.js';
 import { settings } from './state.js';
 import { allParcels } from './parcels.js';
-import { isWaitingToMerge, beltHit, onInfeed } from './infeed.js';
+import { isWaitingToMerge, onInfeed } from './infeed.js';
 import { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, catchElf } from './game.js';
 import { REGIONS, routeAt, daySeed, noReadChance, SCORE } from './wave.js';
 import { play, unlockAudio, isMuted, setMuted, isMusicOn, setMusicOn, startMusic, stopMusic } from './sfx.js';
@@ -95,8 +95,9 @@ function setSpeed(v) {
 
 /** @type {Partial<Record<Sleigh, { root: HTMLElement, name: HTMLElement, pill: HTMLElement, route: HTMLElement, slots: HTMLElement, express: HTMLElement, go: HTMLButtonElement }>>} */
 const sleighEls = {};
-/** Engineer view: the panel with the stations' readings; set up in bindControls */
-let toggleEngineer = () => {}, openEngineer = () => {};
+/** Engineer view: the panel with the stations' readings; toggled with E or the 🔧 button */
+let toggleEngineer = () => {};
+const engineerOn = () => document.body.classList.contains('engineer');
 /** @type {Parcel | null} the no-read on the coding desk */
 let deskParcel = null;
 
@@ -136,10 +137,9 @@ function bindControls() {
   showMute();
   const eng = $('engineer');
   const showEng = () => { const on = document.body.classList.contains('engineer'); eng.classList.toggle('off', !on); eng.setAttribute('aria-label', on ? 'Engineer view on' : 'Engineer view off'); };
-  eng.addEventListener('click', () => { document.body.classList.toggle('engineer'); showEng(); });
+  eng.addEventListener('click', () => toggleEngineer());
   showEng();
-  toggleEngineer = () => { document.body.classList.toggle('engineer'); showEng(); };
-  openEngineer = () => { document.body.classList.add('engineer'); showEng(); };
+  toggleEngineer = () => { document.body.classList.toggle('engineer'); showEng(); if (!engineerOn() && selected) select(null); };
   const music = $('music');
   const showMusic = () => { music.classList.toggle('off', !isMusicOn()); music.setAttribute('aria-label', isMusicOn() ? 'Music on' : 'Music off'); };
   music.addEventListener('click', () => { unlockAudio(); setMusicOn(!isMusicOn()); showMusic(); });
@@ -352,7 +352,6 @@ function select(p) {
     outline.scale.setScalar(1.06);
     p.mesh.add(outline);
     if (p.noRead) deskParcel = p;
-    openEngineer(); // clicking a present is asking for its details
   }
   renderInfo(true);
   refreshUI();
@@ -483,7 +482,8 @@ function bindPointer() {
       if (catchElf(at.clone().setY(at.y + 0.2), false)) throwSnowball(at, ray.ray.direction.clone().negate(), () => hideElf(true), elfObj);
       return;
     }
-    const hp = hitParcel();
+    // In the engineer view a click on a present shows its readings; otherwise it gets a snowball too
+    const hp = engineerOn() ? hitParcel() : null;
     if (hp) { select(hp); return; }
     if (selected) select(null);
     // Anywhere else: a snowball at whatever is there
@@ -497,7 +497,7 @@ function bindPointer() {
   canvas.addEventListener('pointermove', e => {
     if (e.buttons) return;
     aim(e);
-    canvas.style.cursor = elfHit(ray) || hitParcel() ? 'pointer' : beltHit(ray) ? 'default' : 'grab';
+    canvas.style.cursor = elfHit(ray) || (engineerOn() && hitParcel()) ? 'pointer' : 'crosshair';
   });
 }
 
