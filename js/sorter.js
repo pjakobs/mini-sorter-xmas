@@ -55,7 +55,7 @@ import { burst } from './fx.js';
  * @property {number} away seconds from take-off until it is home again
  * @property {Parcel[]} load presents on board while it leaves
  * @property {{ base: number, y: number }[]} hops where each present sat, for its hop on board
- * @property {{ legs: THREE.Object3D[], heads: THREE.Object3D[] }} team the reindeer's moving parts
+ * @property {{ legs: THREE.Object3D[], knees: THREE.Object3D[], heads: THREE.Object3D[] }} team the reindeer's moving parts
  */
 /** @typedef {'open' | 'full' | 'closed'} ChuteStatus */
 
@@ -172,35 +172,82 @@ const PLATES = { full: plateTexture('FULL', '#f2b705', '#1a2330'), away: plateTe
  * @param {Sleigh['team']} team collects the legs and head, which move
  */
 function reindeer(parent, z, rudolph, team) {
+  // A rounded wooden-toy reindeer: body, belly, curved neck, a head with snout, eyes and ears,
+  // branched antlers, a red collar with a gold bell, and legs with a knee so the gallop bends
   const g = new THREE.Group();
   g.position.z = z;
   parent.add(g);
-  const fur = mat(0x7a4a2a, { roughness: 0.9 }), dark = mat(0x3b2414), antler = mat(0xc9a66b, { roughness: 0.7 });
-  box(0.26, 0.26, 0.62, fur, 0, 0.62, 0, g);
-  // Legs hang from hip pivots, so they can swing when the team gallops
-  for (const x of [-0.09, 0.09]) for (const lz of [-0.22, 0.22]) {
-    const hip = new THREE.Group();
-    hip.position.set(x, 0.5, lz);
-    g.add(hip);
-    box(0.06, 0.5, 0.06, dark, 0, -0.25, 0, hip);
-    team.legs.push(hip);
-  }
-  const neck = box(0.13, 0.36, 0.13, fur, 0, 0.84, 0.3, g);
-  neck.rotation.x = 0.5;
-  const head = box(0.15, 0.14, 0.26, fur, 0, 1.02, 0.44, g);
-  team.heads.push(head);
-  box(0.05, 0.12, 0.08, fur, 0, 0.72, -0.33, g); // tail
+  const fur = mat(0x8a5634, { roughness: 0.85 }), light = mat(0xe6d3b3, { roughness: 0.9 }), muzzle = mat(0xb98a5e, { roughness: 0.85 });
+  const dark = mat(0x2e1c10, { roughness: 0.6 }), antler = mat(0xdcc08a, { roughness: 0.6 });
+  const red = mat(0xc4202f, { roughness: 0.5 }), gold = mat(COL.gold, { roughness: 0.3, metalness: 0.6 });
+  /** @param {THREE.Material} m @param {number} r @param {[number, number, number]} scale @param {[number, number, number]} at @param {THREE.Object3D} into */
+  const blob = (m, r, scale, at, into) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), m);
+    b.scale.set(...scale); b.position.set(...at); b.castShadow = true;
+    into.add(b);
+    return b;
+  };
+  blob(fur, 1, [0.2, 0.19, 0.36], [0, 0.68, 0], g);           // body
+  blob(light, 1, [0.15, 0.1, 0.27], [0, 0.6, 0.02], g);       // belly
+  blob(light, 1, [0.06, 0.07, 0.05], [0, 0.78, -0.36], g);    // white tail
+  // Neck: a tapered cylinder leaning forward, with the collar and its bell
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.38, 14), fur);
+  neck.position.set(0, 0.88, 0.27); neck.rotation.x = 0.55; neck.castShadow = true;
+  g.add(neck);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.025, 8, 20), red);
+  collar.position.set(0, 0.8, 0.22); collar.rotation.x = Math.PI / 2 + 0.55;
+  g.add(collar);
+  blob(gold, 0.04, [1, 1, 1], [0, 0.71, 0.29], g);            // bell
+  // Head (a group, so it can bob as one)
+  const head = new THREE.Group();
+  head.position.set(0, 1.04, 0.42);
+  head.userData.baseY = head.position.y;
+  g.add(head);
+  blob(fur, 1, [0.11, 0.11, 0.14], [0, 0, 0], head);
+  blob(muzzle, 1, [0.075, 0.068, 0.1], [0, -0.035, 0.12], head);
   for (const sx of [-1, 1]) {
-    const a = box(0.025, 0.26, 0.025, antler, sx * 0.07, 1.2, 0.38, g);
-    a.rotation.z = sx * -0.45;
-    const b = box(0.025, 0.12, 0.025, antler, sx * 0.13, 1.26, 0.43, g);
-    b.rotation.x = 0.6;
+    blob(dark, 0.02, [1, 1, 1], [sx * 0.07, 0.03, 0.08], head);  // eyes
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 8), fur);
+    ear.position.set(sx * 0.1, 0.06, -0.03); ear.rotation.z = sx * -1.2;
+    head.add(ear);
+    // Antlers: a curved main beam going up, out and back, with two tines pointing forward
+    /** @param {number[][]} pts @param {number} r */
+    const tube = (pts, r) => {
+      const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, zz]) => new THREE.Vector3(sx * x, y, zz)));
+      const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, r, 6, false), antler);
+      m.castShadow = true;
+      head.add(m);
+    };
+    tube([[0.05, 0.08, -0.02], [0.1, 0.2, -0.06], [0.17, 0.3, -0.1], [0.22, 0.42, -0.08]], 0.018);
+    tube([[0.11, 0.21, -0.06], [0.11, 0.29, 0.02]], 0.013);
+    tube([[0.18, 0.32, -0.1], [0.2, 0.41, -0.02]], 0.012);
   }
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(rudolph ? 0.045 : 0.03, 12, 10),
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(rudolph ? 0.04 : 0.028, 12, 10),
     rudolph ? new THREE.MeshBasicMaterial({ color: 0xff2a2a }) : dark);
-  nose.position.set(0, 1.0, 0.58);
-  g.add(nose);
-  if (rudolph) bulb(0, 0, 1.0, 0.58, g); // and it twinkles
+  nose.position.set(0, -0.02, 0.22);
+  head.add(nose);
+  if (rudolph) bulb(0, 0, -0.02, 0.22, head); // and it twinkles
+  team.heads.push(head);
+  // Legs: a hip with the upper leg, a knee with the lower leg and the hoof; both bend in the gallop
+  for (const x of [-0.1, 0.1]) for (const lz of [-0.22, 0.22]) {
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.58, lz);
+    g.add(hip);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.032, 0.3, 8), fur);
+    upper.position.y = -0.15; upper.castShadow = true;
+    hip.add(upper);
+    const knee = new THREE.Group();
+    knee.position.y = -0.3;
+    hip.add(knee);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.25, 8), fur);
+    lower.position.y = -0.125; lower.castShadow = true;
+    knee.add(lower);
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.04, 8), dark);
+    hoof.position.y = -0.26;
+    knee.add(hoof);
+    team.legs.push(hip);
+    team.knees.push(knee);
+  }
 }
 
 /**
@@ -249,8 +296,9 @@ function makeSleigh(parent, color) {
   }
   // Its own floor, tucked inside the bin table while at the chute, so the presents ride on
   // something once it flies; with struts down to the runners
-  box(CH.W + 0.14, 0.06, z1 - z0, body, 0, y - 0.035, (z0 + z1) / 2, parts);
-  box(CH.W + 0.18, 0.03, z1 - z0 + 0.04, gold, 0, y - 0.075, (z0 + z1) / 2, parts);
+  // The floor lies on top of the chute's table (so you see the sleigh, not the table, under the presents)
+  box(CH.W + 0.14, 0.03, z1 - z0, body, 0, y + 0.008, (z0 + z1) / 2, parts);
+  box(CH.W + 0.18, 0.03, z1 - z0 + 0.04, gold, 0, y - 0.02, (z0 + z1) / 2, parts);
   for (const sx of [-1, 1]) for (const z of [z0 + 0.35, (z0 + z1) / 2, z1 - 0.35]) {
     box(0.04, y - 0.12, 0.04, gold, sx * (CH.W / 2 - 0.15), 0.05 + (y - 0.12) / 2, z, parts);
   }
@@ -258,10 +306,11 @@ function makeSleigh(parent, color) {
   box(CH.W + 0.2, 0.42, 0.05, body, 0, y + 0.08, z1, parts);
   // Reins to a team of two
   const reins = mat(COL.gold, { roughness: 0.5 });
-  box(0.02, 0.02, 2.2, reins, -0.12, 0.85, z1 + 1.3, parts);
-  box(0.02, 0.02, 2.2, reins, 0.12, 0.85, z1 + 1.3, parts);
+  // Along the reindeer's flanks, not through them
+  box(0.02, 0.02, 2.2, reins, -0.25, 0.8, z1 + 1.3, parts);
+  box(0.02, 0.02, 2.2, reins, 0.25, 0.8, z1 + 1.3, parts);
   /** @type {Sleigh['team']} */
-  const team = { legs: [], heads: [] };
+  const team = { legs: [], knees: [], heads: [] };
   reindeer(parts, z1 + 1.1, false, team);
   reindeer(parts, z1 + 2.0, true, team);
   /** @type {Sleigh} */
@@ -288,12 +337,14 @@ function makeChute(key, s, sleigh = true) {
   for (const sx of [-1, 1]) {
     const wall = box(0.04, 0.4, len, M.steel, sx * CH.W / 2, midY + 0.16, CH.z0 + CH.Lc / 2, g);
     wall.rotation.x = CH.slope;
-    box(0.04, 0.3, CH.binD, M.steel, sx * CH.W / 2, CH.tableY + 0.12, CH.z0 + CH.Lc + CH.binD / 2, g);
+    // The dump chute's bin has walls; at a sleigh chute the sleigh's own sides hold the presents, and
+    // the table is a bare platform the sleigh parks on and takes off from
+    if (!sleigh) box(0.04, 0.3, CH.binD, M.steel, sx * CH.W / 2, CH.tableY + 0.12, CH.z0 + CH.Lc + CH.binD / 2, g);
   }
   box(CH.W, 0.06, 0.08, mat(COL[key]), 0, CH.y0 - 0.03, CH.z0, g);
   const zEnd = CH.z0 + CH.Lc + CH.binD;
   box(CH.W, 0.06, CH.binD, M.table, 0, CH.tableY - 0.03, CH.z0 + CH.Lc + CH.binD / 2, g);
-  box(CH.W + 0.04, 0.3, 0.04, M.steel, 0, CH.tableY + 0.12, zEnd, g);
+  if (!sleigh) box(CH.W + 0.04, 0.3, 0.04, M.steel, 0, CH.tableY + 0.12, zEnd, g);
   for (const sx of [-1, 1]) for (const z of [CH.z0 + CH.Lc + 0.1, zEnd - 0.1]) box(0.08, CH.tableY - 0.06, 0.08, M.steel, sx * (CH.W / 2 - 0.1), (CH.tableY - 0.06) / 2, z, g);
   // Sign post with status lamp
   const postX = CH.W / 2 + 0.25;
@@ -658,8 +709,15 @@ function onCurve(sl, P, u, size) {
 
 /** The reindeer gallop: legs swing in pairs, heads bob @param {Sleigh} sl @param {number} amount 0 (still) to 1 */
 function gallop(sl, amount) {
-  sl.team.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(gallopT * 14 + (i % 4 < 2 ? 0 : Math.PI) + (i % 2) * 0.6) * 0.7 * amount; });
-  sl.team.heads.forEach((h, i) => { h.position.y = 1.02 + Math.sin(gallopT * 14 + i) * 0.03 * amount; });
+  // A gallop: hind legs (even i) and front legs (odd) half a stride apart, left and right a little
+  // out of step; each knee folds back as its leg swings forward; the head bobs and nods
+  const phase = (/** @type {number} */ i) => gallopT * 14 + (i % 2) * 2.2 + (i % 4 < 2 ? 0 : 0.35) + Math.floor(i / 4) * 0.9;
+  sl.team.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(phase(i)) * 0.6 * amount; });
+  sl.team.knees.forEach((k, i) => { k.rotation.x = -(0.5 + 0.5 * Math.sin(phase(i) + 1.3)) * 0.9 * amount; });
+  sl.team.heads.forEach((h, i) => {
+    h.position.y = h.userData.baseY + Math.sin(gallopT * 14 + i) * 0.035 * amount;
+    h.rotation.x = Math.sin(gallopT * 14 + i + 0.8) * 0.12 * amount;
+  });
 }
 
 /** Snow kicked up at the runners @param {Sleigh} sl */
