@@ -74,6 +74,9 @@ function ageToasts(dt) {
   toastList = toastList.filter(t => t.left > 0 && t.el.isConnected);
 }
 
+/** The streak that was just lost, and how long the HUD still shows it */
+let brokenStreak = 0, brokenLeft = 0;
+
 // ---------- Best scores (this browser only) ----------
 /** Your best score in this browser, or null @returns {number | null} */
 function loadBest() {
@@ -191,7 +194,6 @@ function begin() {
   startShift(SEED);
   startMusic();
   play('whoosh');
-  toast('18:00, Christmas Eve. The presents are coming!', 'good');
   refreshUI();
 }
 
@@ -499,29 +501,32 @@ function markerTexture(city) {
 const markers = new Map();
 let markerT = 0;
 // ---------- Points floating up from the 3D view ----------
-/** @type {{ el: HTMLElement, at: THREE.Vector3, t: number }[]} */
+// A label (label: true) is a short explanation in smaller type that rides along with what it
+// explains (follow) and stays a little longer
+/** @type {{ el: HTMLElement, at: THREE.Vector3, t: number, life: number, rise: number, follow: THREE.Object3D | null }[]} */
 const floats = [];
-/** @param {THREE.Vector3} at @param {string} text @param {boolean} bad */
-function addFloat(at, text, bad) {
+/** @param {THREE.Vector3} at @param {string} text @param {boolean} bad @param {THREE.Object3D | null} [follow] @param {boolean} [label] */
+function addFloat(at, text, bad, follow = null, label = false) {
   const el = document.createElement('div');
-  el.className = 'float' + (bad ? ' bad' : '');
+  el.className = 'float' + (bad ? ' bad' : '') + (label ? ' label' : '');
   el.textContent = text;
   $('floats').append(el);
-  floats.push({ el, at: at.clone(), t: 0 });
+  floats.push({ el, at: at.clone(), t: 0, life: label ? 3 : 1.8, rise: label ? 0.6 : 1.6, follow });
 }
 const proj = new THREE.Vector3();
 /** @param {number} dt */
 function updateFloats(dt) {
   for (const f of floats.slice()) {
-    f.t += dt;
-    const k = f.t / 1.8;
+    if (!isPaused()) f.t += dt;
+    const k = f.t / f.life;
     if (k >= 1) { f.el.remove(); floats.splice(floats.indexOf(f), 1); continue; }
-    proj.copy(f.at); proj.y += k * 1.6;
+    if (f.follow && f.follow.parent) f.follow.getWorldPosition(f.at);
+    proj.copy(f.at); proj.y += (f.follow ? 1.4 : 0) + k * f.rise; // above the present and the elf on it
     proj.project(camera);
     f.el.style.left = ((proj.x + 1) / 2 * innerWidth) + 'px';
     f.el.style.top = ((1 - proj.y) / 2 * innerHeight) + 'px';
     f.el.style.opacity = String(k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3);
-    f.el.style.fontSize = (30 + 10 * Math.min(1, f.t * 6) - 10 * Math.min(1, f.t * 3)) + 'px';
+    if (!f.el.classList.contains('label')) f.el.style.fontSize = (30 + 10 * Math.min(1, f.t * 6) - 10 * Math.min(1, f.t * 3)) + 'px';
   }
 }
 
@@ -627,7 +632,8 @@ export function initUI() {
   onGame(e => {
     if (e.msg) toast(e.msg, e.tone);
     if (e.banner) showBanner(e.banner, e.tone === 'bad');
-    if (e.float) addFloat(e.float.at, e.float.text, e.tone === 'bad');
+    if (e.float) addFloat(e.float.at, e.float.text, e.tone === 'bad', e.float.follow, e.float.label);
+    if (e.streakBroken) { brokenStreak = e.streakBroken; brokenLeft = 1.6; refreshUI(); }
     if (e.sound) play(e.sound);
   });
   refreshUI();
@@ -644,6 +650,7 @@ export function initUI() {
 export function tickGame(dt) {
   updateGame(dt);
   ageToasts(dt);
+  brokenLeft -= dt;
   if (!ended && gameState().phase === 'over') { refreshUI(); showEnd(); }
 }
 
@@ -653,9 +660,12 @@ export function refreshUI() {
   $('clock').classList.toggle('late', st.phase === 'playing' && st.t > 160);
   $('score').textContent = String(st.points);
   const streak = $('streak');
-  streak.hidden = st.streak < 2;
-  streak.textContent = '🔥 ' + st.streak + ' in a row' + (st.multiplier > 1 ? ' · ×' + st.multiplier : '');
-  streak.classList.toggle('hot', st.multiplier > 1);
+  // A broken streak: the badge shows the lost streak crossed out in red for a moment
+  const broken = brokenLeft > 0 && st.streak < 2;
+  streak.hidden = st.streak < 2 && !broken;
+  streak.textContent = broken ? '💥 ' + brokenStreak + ' in a row · broken' : '🔥 ' + st.streak + ' in a row' + (st.multiplier > 1 ? ' · ×' + st.multiplier : '');
+  streak.classList.toggle('hot', !broken && st.multiplier > 1);
+  streak.classList.toggle('broken', broken);
   $('hud').hidden = st.phase === 'ready';
   for (const sl of st.sleighs) {
     const el = sleighEls[sl.key];

@@ -24,7 +24,9 @@ import { SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGI
  * Something the player should see or hear: a toast (msg), a big banner for an incident, points
  * floating up from a spot in the 3D view (a sleigh or the elf), and an optional sound
  * @typedef {{ msg?: string, tone: 'good' | 'bad' | 'info', sound?: 'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'elf' | 'alarm',
- *   banner?: { title: string, sub: string, log: string }, float?: { at: THREE.Vector3, text: string } }} GameEvent
+ *   banner?: { title: string, sub: string, log: string },
+ *   float?: { at: THREE.Vector3, text: string, follow?: THREE.Object3D, label?: boolean }, streakBroken?: number }} GameEvent
+ * float.label: a short explanation that rides along with follow (a present, the elf), not points
  */
 
 /** @type {Sleigh[]} */
@@ -61,6 +63,8 @@ const g = {
   },
   /** @type {Set<string>} first-time tips already shown */
   tips: new Set(),
+  /** @type {Record<Sleigh, boolean>} sleighs that were full at the last step (for the blip) */
+  full: { A: false, B: false },
 };
 
 /** @type {((e: GameEvent) => void)[]} */
@@ -104,15 +108,14 @@ onInfeed('scanned', p => {
   if (p.missed) { p.dest = 'X'; return; }
   if (sp.kind === 'coal') {
     p.dest = 'X'; p.coded = 'scanner'; g.score.coal++;
-    tip('coal', { msg: 'Coal! Someone is on the naughty list. The scanner sends it to the coal bunker.', tone: 'info', sound: 'blip' });
+    emit({ tone: 'info', sound: 'blip', float: { at: p.mesh.position, follow: p.mesh, text: '🪨 Naughty list: to the bunker', label: true } });
     return;
   }
   // A double read: two labels, so the scanner can't choose. Either sleigh is right.
   if (sp.alt) {
     p.noRead = true; g.score.noReads++;
-    tip('double',
-      { msg: '🏷️🏷️ Double read! Grandma and Grandpa both put a label on this one: ' + sp.city + ' and ' + sp.alt.city + '. Either sleigh is right; pick one at the coding desk.', tone: 'info', sound: 'blip' },
-      { tone: 'info', sound: 'blip' }); // later ones: the desk shows them, the blip is enough
+    // The coding desk explains it ("Double read: either sleigh is right")
+    emit({ tone: 'info', sound: 'blip', float: { at: p.mesh.position, follow: p.mesh, text: '🏷️🏷️ Two labels!', label: true } });
     return;
   }
   const outage = g.t < g.outageUntil;
@@ -125,13 +128,12 @@ onInfeed('scanned', p => {
     return;
   }
   p.coded = 'scanner';
-  if (sp.express) tip('express', { msg: '⚡ A gold present is express: triple points if its sleigh leaves within 45 seconds. Dispatch early?', tone: 'good', sound: 'blip' });
+  // Express: the sleigh card counts down ("⚡ express: leave within … s"), no message needed
 });
 onInfeed('measured', p => {
   if (!p.spec || g.phase === 'ready' || p.spec.kind !== 'pony') return;
   p.dest = 'X'; p.noRead = false; g.score.ponies++;
-  tip('pony',
-    { msg: 'Someone ordered a pony 🐴 The light grid says it is out of gauge: off to the bunker for manual handling.', tone: 'info', sound: 'blip' });
+  emit({ tone: 'info', sound: 'blip', float: { at: p.mesh.position, follow: p.mesh, text: '🐴 Too big: to the bunker', label: true } });
 });
 
 // ---------- Player actions ----------
@@ -267,8 +269,9 @@ export function updateGame(dt) {
   g.lastRecirc = recirc;
   // A present going round again breaks the streak
   if (laps > 0 && g.streak > 0) {
-    if (streakMultiplier(g.streak) > 1) emit({ msg: 'Streak broken: a present went round again.', tone: 'bad' });
+    const lost = g.streak;
     g.streak = 0;
+    if (streakMultiplier(lost) > 1) emit({ tone: 'bad', streakBroken: lost }); // the HUD badge flashes
   }
   if (g.phase === 'ending') { finishShift(dt); return; }
 
@@ -284,9 +287,9 @@ export function updateGame(dt) {
   // One-off tips at the moment they matter
   if (g.t >= 110 && g.t - dt < 110) emit({ msg: '⏰ 21:40: Europe’s last sleigh leaves at 22:00. Presents for Europe that aren’t on board by then miss Christmas.', tone: 'bad', sound: 'blip' });
   for (const key of SLEIGHS) {
-    if (g.sleighs[key].mode === 'loading' && chuteInfo(key).bin.length >= CAP) {
-      tip('full', { msg: 'A sleigh is full! Send it off (A for the left one, D for the right) before presents start going round.', tone: 'info', sound: 'blip' });
-    }
+    // A full sleigh: its card says FULL and the dispatch button turns gold; the blip draws the eye
+    if (g.sleighs[key].mode === 'loading' && chuteInfo(key).bin.length >= CAP && !g.full[key]) emit({ tone: 'info', sound: 'blip' });
+    g.full[key] = g.sleighs[key].mode === 'loading' && chuteInfo(key).bin.length >= CAP;
   }
 
   for (const key of SLEIGHS) {
@@ -297,14 +300,16 @@ export function updateGame(dt) {
       sl.closing = { region: old, until: g.t + FINAL_WAIT };
       setChuteOpen(key, false);
       const n = markMissed(r => r === old);
-      emit({ msg: clockText(g.t) + ': last call for ' + regionName(old) + '!' + (n ? ' ' + n + ' present' + (n > 1 ? 's' : '') + ' missed the sleigh.' : ''), tone: n ? 'bad' : 'info', sound: 'whoosh' });
+      const next = routeAt(key, g.t + FINAL_WAIT + 0.01);
+      const then = next.region !== old ? ' Next, the ' + COLOUR[key] + ' sleigh loads for ' + regionName(next.region) + ' 🌏' : '';
+      emit({ msg: clockText(g.t) + ': last call for ' + regionName(old) + '!' + (n ? ' ' + n + ' present' + (n > 1 ? 's' : '') + ' missed the sleigh.' : '') + then, tone: n ? 'bad' : 'info', sound: 'whoosh' });
     }
     if (sl.closing && (chuteInfo(key).sliding === 0 || g.t >= sl.closing.until)) {
       const n = deliver(key, sl.closing.region, true);
       sl.closing = null;
       sl.region = routeAt(key, g.t).region;
       signFor(key);
-      emit({ msg: 'The ' + COLOUR[key] + ' sleigh now loads for ' + regionName(sl.region) + ' 🌏 It leaves at ' + clockText(routeAt(key, g.t).until) + '.', tone: 'info' });
+      // (the last-call message said what comes next; the chute sign shows it)
       if (n && sl.mode === 'loading') sendAway(key);
       else if (sl.mode === 'loading') setChuteOpen(key, true);
     }
@@ -345,12 +350,14 @@ function runIncidents() {
   const inc = g.elfPending;
   if (inc && inc.spot) {
     if (g.t > inc.t + 3) g.elfPending = null;
-    else if (placeElf(inc.spot)) {
-      g.elfPending = null;
-      g.elfUntil = g.t + inc.len;
-      g.score.elvesSeen++;
-      tip('elf', { msg: 'Psst… an elf is riding the sorter 👀 Click it for a bonus before it jumps off!', tone: 'good', sound: 'elf' },
-        { msg: 'An elf! 👀', tone: 'good', sound: 'elf' });
+    else {
+      const on = placeElf(inc.spot);
+      if (on) {
+        g.elfPending = null;
+        g.elfUntil = g.t + inc.len;
+        g.score.elvesSeen++;
+        emit({ tone: 'good', sound: 'elf', float: { at: on.getWorldPosition(new THREE.Vector3()), follow: on, text: '🧝 Snowball me!', label: true } });
+      }
     }
   }
   if (g.outageUntil > 0 && g.t >= g.outageUntil) {
@@ -358,7 +365,7 @@ function runIncidents() {
   }
   if (g.elfUntil > 0 && g.t >= g.elfUntil) {
     g.elfUntil = -1;
-    if (elfShown()) { hideElf(false); emit({ msg: 'The elf got away. Hihi!', tone: 'info' }); }
+    if (elfShown()) hideElf(false); // it hops off; you can see it go
   }
 }
 
@@ -366,6 +373,7 @@ function runIncidents() {
  * Puts the elf on a present riding the loop, on a sleigh at its chute, or on the robot arm.
  * Falls back to the robot arm when there is no present on the loop or no sleigh at home.
  * @param {'present' | 'sleigh' | 'robot'} spot
+ * @returns {THREE.Object3D | null} what the elf sits on, or null when it found nothing to ride
  */
 function placeElf(spot) {
   if (spot === 'present') {
@@ -373,15 +381,15 @@ function placeElf(spot) {
     const riding = allParcels().filter(q => q.state === 'carrier' && q.kind === 'present' && !q.noRead);
     // preferably on the front straight, with the whole ride to its sleigh still ahead
     const p = riding.find(q => q.mesh.position.z > 0 && Math.abs(q.mesh.position.x + 1) < 4.5) || riding.find(q => q.mesh.position.z > 0) || riding[0];
-    if (p) { showElf(p.mesh, new THREE.Vector3(0, p.h / 2, 0), Math.PI / 2, ELF_SECS); return true; }
-    return false;
+    if (p) { showElf(p.mesh, new THREE.Vector3(0, p.h / 2, 0), Math.PI / 2, ELF_SECS); return p.mesh; }
+    return null;
   }
   if (spot === 'sleigh') {
     const key = SLEIGHS.find(k => g.sleighs[k].mode === 'loading');
-    if (key) { showElf(sleighGroup(key), ELF_ON_SLEIGH, Math.PI); return true; }
+    if (key) { showElf(sleighGroup(key), ELF_ON_SLEIGH, Math.PI); return sleighGroup(key); }
   }
   showElf(robotTurret(), new THREE.Vector3(0, 0.22, 0));
-  return true;
+  return robotTurret();
 }
 
 /**

@@ -16,7 +16,7 @@ It is 18:00 on Christmas Eve and the sleighs leave at midnight. Presents arrive 
 - Coal for the naughty list and the odd pony go to the coal bunker by themselves.
 - Two presents a shift are double reads: Grandma and Grandpa both put a label on them (an Americas city and one for the region the right-hand sleigh serves). The scanner can't choose, so they go to the coding desk, and either sleigh counts as right.
 
-The start card only shows the goal and the keys; the game explains everything else the first time it happens (no-reads, coal, double reads, express presents, a full sleigh, the streak, the 22:00 cut-off, the elf).
+The start card only shows the goal and the keys. The game explains the rest where it happens rather than in messages: a short label rides along with coal, ponies, double reads and the elf; the sleigh cards count down express presents and turn gold when full; the streak badge flashes red when a streak breaks. Only five messages appear in a good shift: the first no-read, the first sleigh leaving, the first streak, the 21:40 warning and the 22:00 last call. Messages stay long enough to read (about 15 characters a second) and wait while the game is paused.
 
 Points: delivered +10 (express +20 more), full sleigh +20, elf +15, wrong sleigh −20, missed −10, each lap −1, and the streak multiplier on top.
 
