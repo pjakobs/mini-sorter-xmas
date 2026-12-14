@@ -209,6 +209,7 @@ export function newParcel(choice, spec = null) {
   if (paper) {
     const b = bow(paper.ribbon, Math.min(l, w) * 2.2);
     b.position.y = h / 2;
+    b.userData.bow = true; // the surprise (js/surprise.js) lifts it off with the lid
     mesh.add(b);
   }
   // Parcels sit on the belt pre-rotated to the loop's heading at the induction point,

@@ -10,7 +10,7 @@ const FLIGHT = 0.5; // seconds in the air
 const ballGeo = new THREE.SphereGeometry(0.14, 14, 10);
 const snowMat = mat(0xffffff, { roughness: 0.9, emissive: 0x2a3340 });
 const patchGeo = new THREE.SphereGeometry(0.3, 14, 6);
-/** @type {{ mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3, normal: THREE.Vector3, t: number, hit?: () => (boolean | void), follow?: THREE.Object3D }[]} */
+/** @type {{ mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3, normal: THREE.Vector3, t: number, hit?: () => (boolean | void), follow?: THREE.Object3D, lift: number }[]} */
 const balls = [];
 /** @type {{ mesh: THREE.Mesh, t: number }[]} */
 const patches = [];
@@ -19,20 +19,22 @@ const right = new THREE.Vector3(), up = new THREE.Vector3();
 /**
  * Throws a snowball at a point; normal is the surface's, for the patch; hit runs on impact (when it
  * returns false the ball missed whatever it was meant for, and leaves a patch like any other).
- * With follow, it homes in on a moving thing (the elf riding a present), aiming 0.6 m above it.
+ * With follow, it homes in on a moving thing (the elf riding a present), aiming lift metres above
+ * its centre (0.6 for the elf, the top of a present).
  * @param {THREE.Vector3} to
  * @param {THREE.Vector3} [normal]
  * @param {() => (boolean | void)} [hit]
  * @param {THREE.Object3D} [follow]
+ * @param {number} [lift]
  */
-export function throwSnowball(to, normal = new THREE.Vector3(0, 1, 0), hit, follow) {
+export function throwSnowball(to, normal = new THREE.Vector3(0, 1, 0), hit, follow, lift = 0.6) {
   // From just below and to the right of the camera, as if thrown by the player
   camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
   const from = camera.position.clone().addScaledVector(right, 0.8).addScaledVector(up, -0.9);
   const mesh = new THREE.Mesh(ballGeo, snowMat);
   mesh.position.copy(from);
   scene.add(mesh);
-  balls.push({ mesh, from, to: to.clone(), normal: normal.clone(), t: 0, hit, follow });
+  balls.push({ mesh, from, to: to.clone(), normal: normal.clone(), t: 0, hit, follow, lift });
   play('throw');
 }
 
@@ -40,7 +42,7 @@ export function throwSnowball(to, normal = new THREE.Vector3(0, 1, 0), hit, foll
 export function updateSnow(dt) {
   for (const b of balls.slice()) {
     b.t += dt;
-    if (b.follow && b.follow.parent) { b.follow.getWorldPosition(b.to); b.to.y += 0.6; }
+    if (b.follow && b.follow.parent) { b.follow.getWorldPosition(b.to); b.to.y += b.lift; }
     const k = Math.min(1, b.t / FLIGHT);
     const arc = Math.min(3, b.from.distanceTo(b.to) * 0.12);
     b.mesh.position.lerpVectors(b.from, b.to, k);

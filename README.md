@@ -90,6 +90,7 @@ The game's rules and principles are in `docs/design.md`; notes for working on th
 | `js/elf.js` | The elf: model, placing it on a present, sleigh or the robot, waving, hit test |
 | `js/jam.js` | Tray jams as you see them: the candy cane, the orange glow, the beacon, hit test |
 | `js/achievements.js` | The five achievements and what earns them |
+| `js/surprise.js` | A snowball on a present: the lid pops off and a toy springs up (only for fun) |
 | `js/fx.js` | Sparkle bursts (sleighs taking off, the elf, snowball splats), one reused particle pool |
 | `js/snow.js` | Snowballs: click anywhere to throw one; it splats and leaves a patch that melts |
 | `js/parcels.js` | Presents, coal and pony crates: size, weight, label and mesh; the parcel list |

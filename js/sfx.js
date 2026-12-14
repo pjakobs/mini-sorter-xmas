@@ -172,7 +172,7 @@ function sleighBells(at, shakes) {
   }
 }
 
-/** @param {'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'click' | 'elf' | 'alarm' | 'throw' | 'poof' | 'rattle' | 'jam' | 'clunk' | 'whir' | 'pop'} name */
+/** @param {'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'click' | 'elf' | 'alarm' | 'throw' | 'poof' | 'rattle' | 'jam' | 'clunk' | 'whir' | 'pop' | 'boing' | 'whistle' | 'bang'} name */
 export function play(name) {
   if (!ac || muted) return;
   if (!['click', 'throw', 'poof', 'rattle', 'clunk'].includes(name)) duck(name === 'fanfare' ? 1.2 : 0.8);
@@ -226,6 +226,16 @@ export function play(name) {
       break;
     case 'pop': // the candy cane flies out
       hiss(0, 0.12, 1500, 0.15, 1, 4000); [1319, 1760, 2637].forEach((f, i) => note(f, 0.05 + i * 0.05, 0.2, 'sine', 0.08));
+      break;
+    case 'boing': // a present pops open and a toy springs up
+      sweep(220, 880, 0, 0.18, 0.05); note(1568, 0.12, 0.25, 'sine', 0.07); note(2093, 0.2, 0.3, 'sine', 0.05);
+      break;
+    case 'whistle': // a confetti firework going up
+      sweep(500, 1800, 0, 0.5, 0.025); hiss(0, 0.5, 3000, 0.04, 1);
+      break;
+    case 'bang': // and bursting: a soft pop with crackles, not too loud
+      hiss(0, 0.35, 700, 0.22, 1.2, 300); note(80, 0, 0.25, 'sine', 0.18);
+      for (let i = 0; i < 10; i++) hiss(0.15 + Math.random() * 0.5, 0.03, 4000 + Math.random() * 3000, 0.05, 3);
       break;
     case 'whir': // the loop spins back up
       sweep(32, 150, 0.1, 1.0, 0.07); [523, 784].forEach((f, i) => note(f, 0.2 + i * 0.15, 0.25, 'sine', 0.07));

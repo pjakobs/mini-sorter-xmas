@@ -7,6 +7,7 @@ import { canvas, camera, scene, drawing } from './scene.js';
 import { elfHit, updateElf, hideElf } from './elf.js';
 import { throwSnowball, updateSnow } from './snow.js';
 import { jamHit, jamPoint, jamTarget, jamCatches, updateJam } from './jam.js';
+import { canOpen, openPresent, updateSurprises } from './surprise.js';
 import { updateFx } from './fx.js';
 import { settings } from './state.js';
 import { allParcels } from './parcels.js';
@@ -622,6 +623,7 @@ export function updateMarkers(dt) {
   updateFx(dt);
   updateElf(dt);
   updateJam(dt);
+  updateSurprises(dt);
   updateJamTag();
   updateSnow(dt);
   updateFloats(dt);
@@ -652,6 +654,27 @@ function aim(e) {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
 }
+/**
+ * A wrapped present near the pointer on screen (within NEAR_PX of its top), for snowball surprises:
+ * presents are small and move, so the click needn't land exactly on the box. Call after aim.
+ * @returns {Parcel | null}
+ */
+function presentNear() {
+  const r = canvas.getBoundingClientRect();
+  const px = (ndc.x + 1) / 2 * r.width, py = (1 - ndc.y) / 2 * r.height;
+  let best = null, bestD = NEAR_PX;
+  for (const p of allParcels()) {
+    if (!canOpen(p) || !['belt', 'inducting', 'carrier', 'chute', 'bin'].includes(p.state)) continue;
+    p.mesh.getWorldPosition(proj);
+    proj.y += p.h / 2;
+    proj.project(camera);
+    const d = Math.hypot((proj.x + 1) / 2 * r.width - px, (1 - proj.y) / 2 * r.height - py);
+    if (d < bestD) { bestD = d; best = p; }
+  }
+  return best;
+}
+const NEAR_PX = 45;
+
 /** @returns {Parcel | null} call after aim */
 /** A present waiting for coding under the pointer: its red tag or the present itself @returns {Parcel | null} */
 function hitNoRead() {
@@ -739,6 +762,14 @@ function bindPointer() {
       && !(Array.isArray(h.object.material) ? false : h.object.material.transparent && h.object.material.opacity === 0));
     if (hit) {
       const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+      // A wrapped present: it pops open with a toy inside when the snowball lands (only for fun: no points)
+      let o = /** @type {THREE.Object3D | null} */ (hit.object);
+      while (o && !o.userData.parcel) o = o.parent;
+      const present = (o && canOpen(/** @type {Parcel} */ (o.userData.parcel)) ? /** @type {Parcel} */ (o.userData.parcel) : null) || presentNear();
+      if (present && canOpen(present)) {
+        throwSnowball(hit.point, normal, () => { if (jamTarget() && landsOnJam(hit.point)()) return true; openPresent(present); play('boing'); return true; }, present.mesh, present.h / 2);
+        return;
+      }
       // Aimed ahead of a moving jammed tray, it can still catch the cane when it lands
       throwSnowball(hit.point, normal, jamTarget() ? landsOnJam(hit.point) : undefined);
     }

@@ -70,6 +70,14 @@ Windows are fixed; the exact moment within a window is random per shift.
 | 156 | 23:12 | Last arrival |
 | 180 | 24:00 | Last sleighs; end card |
 
+### Snowballs on presents (`js/surprise.js`)
+
+A snowball on a wrapped present pops its lid off: a teddy bear, rubber duck or toy car springs up
+with confetti, then ducks back in and the lid shuts. The first one opened always fires a confetti
+firework high into the air, so everyone discovers it; after that about one in four does. Only for fun: no points, and the present is
+sorted as usual. On purpose without a penalty, because missed throws at jams and the elf often land
+on presents.
+
 ### Tray jams (`js/jam.js`, `runJam` in `js/game.js`)
 
 A random empty tray glows orange, rattles and smokes for 2 s (`JAM_WARN`): one snowball on the
