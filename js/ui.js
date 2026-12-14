@@ -426,14 +426,14 @@ const shown = () => selected || lastScanned;
 
 /** @param {Parcel} p */
 function sleighText(p) {
-  if (p.dest === 'X') return p.missed ? 'Missed its sleigh → coal bunker' : p.kind === 'pony' ? 'Out of gauge → bunker' : 'Coal bunker';
+  if (p.dest === 'X') return p.missed ? 'Missed its sleigh → dump chute' : p.kind === 'pony' ? 'Out of gauge → dump chute' : 'Dump chute';
   if (p.noRead) return 'Unknown: needs coding';
   return sleighOf(p) + (p.dest === 'A' ? ' (green, right)' : ' (red, left)') + (p.coded === 'hand' ? ' · hand-coded' : '');
 }
 
 /** "Europe sleigh": the sleigh a present is routed to, by where that sleigh goes now @param {Parcel} p */
 function sleighOf(p) {
-  return p.dest === 'X' ? 'coal bunker' : REGIONS[routeAt(p.dest, gameState().t).region].name + ' sleigh';
+  return p.dest === 'X' ? 'dump chute' : REGIONS[routeAt(p.dest, gameState().t).region].name + ' sleigh';
 }
 
 /** @param {Parcel} p @returns {string} */
@@ -445,12 +445,12 @@ function statusOf(p) {
     case 'carrier': {
       const lap = p.recirc ? ' · lap ' + (p.recirc + 1) : '';
       if (p.noRead) return 'On tray ' + trayNo(p) + ', going round until the coding desk sends it somewhere' + lap;
-      if (p.dest === 'X') return 'On tray ' + trayNo(p) + ', heading for the coal bunker' + lap;
+      if (p.dest === 'X') return 'On tray ' + trayNo(p) + ', heading for the dump chute' + lap;
       return 'On tray ' + trayNo(p) + ', heading for the ' + sleighOf(p) + lap;
     }
     case 'chute': return 'Sliding down to the ' + sleighOf(p);
     case 'bin': return 'On the ' + sleighOf(p) + ', waiting to be dispatched';
-    case 'removing': case 'collected': return p.dest === 'X' ? 'Taken away from the bunker' : 'Flying to ' + p.label.city + ' 🦌';
+    case 'removing': case 'collected': return p.dest === 'X' ? 'Taken away from the dump chute' : 'Flying to ' + p.label.city + ' 🦌';
     default: return unreachable(p.state);
   }
 }
@@ -482,7 +482,7 @@ function renderInfo(flash) {
   const pill = $('lgDest');
   const s = p.scanned, lb = p.label;
   if (s) {
-    pill.textContent = p.noRead ? 'No-read' : p.dest === 'X' ? 'Bunker' : REGIONS[routeAt(p.dest, gameState().t).region].name;
+    pill.textContent = p.noRead ? 'No-read' : p.dest === 'X' ? 'Dump chute' : REGIONS[routeAt(p.dest, gameState().t).region].name;
     pill.className = 'pill ' + (p.noRead ? 'closed' : p.dest === 'X' ? 'none' : p.dest.toLowerCase());
     $('kBarcode').textContent = p.noRead ? '(00) ▒▒▒▒▒▒▒ cocoa ▒▒▒▒' : lb.sscc;
     $('kDest').textContent = lb.city;

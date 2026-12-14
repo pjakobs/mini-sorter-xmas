@@ -6,7 +6,7 @@ import { INDUCT_ANGLE, rand, pick } from './layout.js';
 import { sleighFor } from './wave.js';
 import { mat, drawing } from './scene.js';
 
-/** @typedef {'A' | 'B' | 'X'} Dest a chute: sleigh A, sleigh B or X, the coal bunker */
+/** @typedef {'A' | 'B' | 'X'} Dest a chute: sleigh A, sleigh B or X, the dump chute */
 /** @typedef {'A' | 'B' | 'R'} DestChoice a sleigh chute, or R for a random one */
 /** @typedef {import('./wave.js').Spec} Spec */
 /**

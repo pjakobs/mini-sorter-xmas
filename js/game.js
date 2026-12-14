@@ -115,7 +115,7 @@ function signFor(key) {
 }
 
 // ---------- Infeed readings ----------
-// The scanner decides each present's fate: coal goes to the bunker, an unreadable label waits for
+// The scanner decides each present's fate: coal goes to the dump chute, an unreadable label waits for
 // the coding desk, a present whose sleigh has gone is missed.
 onInfeed('scanned', p => {
   const sp = p.spec;
@@ -123,7 +123,7 @@ onInfeed('scanned', p => {
   if (p.missed) { p.dest = 'X'; return; }
   if (sp.kind === 'coal') {
     p.dest = 'X'; p.coded = 'scanner'; g.score.coal++;
-    emit({ tone: 'info', sound: 'blip', float: { at: p.mesh.position, follow: p.mesh, text: '🪨 Naughty list: to the bunker', label: true } });
+    emit({ tone: 'info', sound: 'blip', float: { at: p.mesh.position, follow: p.mesh, text: '🪨 Naughty list: to the dump chute', label: true } });
     return;
   }
   // A double read: two labels, so the scanner can't choose. Either sleigh is right.
@@ -148,7 +148,7 @@ onInfeed('scanned', p => {
 onInfeed('measured', p => {
   if (!p.spec || g.phase === 'ready' || p.spec.kind !== 'pony') return;
   p.dest = 'X'; p.noRead = false; g.score.ponies++;
-  emit({ tone: 'info', sound: 'blip', float: { at: p.mesh.position, follow: p.mesh, text: '🐴 Too big: to the bunker', label: true } });
+  emit({ tone: 'info', sound: 'blip', float: { at: p.mesh.position, follow: p.mesh, text: '🐴 Too big: to the dump chute', label: true } });
 });
 
 // A chute turns a present away: the first time, a label on the present says why
@@ -243,7 +243,7 @@ function sendAway(key) {
 
 /**
  * Presents for this region that can no longer make it: still in the sack, on the robot, the belt
- * or the loop. They are counted as missed and sent to the bunker.
+ * or the loop. They are counted as missed and sent to the dump chute.
  * @param {(r: Region) => boolean} gone
  */
 function markMissed(gone) {

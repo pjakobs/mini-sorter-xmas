@@ -12,7 +12,7 @@
  * @property {string[]} events every toast and banner title, in order
  * @property {number} dispatches sleighs the player sent
  * @property {number} wave presents in the day's wave
- * @property {number} left presents still in the system at the end, apart from the bunker's
+ * @property {number} left presents still in the system at the end, apart from the dump chute's
  * @typedef {{ good: ShiftResult, idle: ShiftResult, wrong: ShiftResult, fast: ShiftResult }} GameResults
  */
 

@@ -39,7 +39,7 @@ import { burst } from './fx.js';
  * @property {{ x: number, z: number, m: InChute | null }[]} slots bin positions
  * @property {number} count parcels assigned: sliding or in the bin
  * @property {boolean} open
- * @property {boolean} autoClear parcels are taken away as soon as they land (the coal bunker)
+ * @property {boolean} autoClear parcels are taken away as soon as they land (the dump chute)
  * @property {THREE.MeshBasicMaterial} lampMat
  * @property {{ draw: (title: string, sub: string) => void }} sign
  * @property {Sleigh | null} sleigh
@@ -272,7 +272,7 @@ function makeSleigh(parent, color) {
 /**
  * @param {Dest} key
  * @param {number} s
- * @param {boolean} [sleigh] build a sleigh round the bin; without one it is the coal bunker, which clears itself
+ * @param {boolean} [sleigh] build a sleigh round the bin; without one it is the dump chute, which clears itself
  * @returns {Chute}
  */
 function makeChute(key, s, sleigh = true) {
@@ -299,9 +299,9 @@ function makeChute(key, s, sleigh = true) {
   const postX = CH.W / 2 + 0.25;
   box(0.08, 2.4, 0.08, M.frame, postX, 1.2, zEnd - 0.1, g);
   const st = signTexture(COL[key]);
-  st.draw(sleigh ? '' : 'Coal', sleigh ? '' : 'naughty list');
+  st.draw(sleigh ? '' : 'Dump chute', sleigh ? '' : 'naughty list');
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.85), new THREE.MeshBasicMaterial({ map: st.tex }));
-  // Sleigh signs face the loop; the coal bunker is on the near side, so its sign faces out
+  // Sleigh signs face the loop; the dump chute is on the near side, so its sign faces out
   sign.position.set(postX, 2.0, zEnd + (sleigh ? -0.15 : 0.05));
   sign.rotation.y = sleigh ? Math.PI : 0;
   g.add(sign);

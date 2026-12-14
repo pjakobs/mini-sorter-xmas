@@ -12,7 +12,7 @@ export const K_DAMP = 2.5;                 // how fast a discharged parcel loses
 export const MERGE_DEC = 0.35;             // distance over which a merging parcel slows to rest on the tray
 export const S_INDUCT = L * 0.28;          // induction point on the front straight
 export const CAP = 9;                      // parcels per chute bin (places on a sleigh)
-export const S_REJECT = L * 0.78;          // coal bunker chute on the front straight, after the induction point
+export const S_REJECT = L * 0.78;          // the dump chute, on the front straight, after the induction point
 
 const CH_Y0 = TRAY_Y - 0.06, CH_LC = 2.2, CH_SLOPE = 18 * Math.PI / 180;
 export const CH = Object.freeze({ W: 1.8, Lc: CH_LC, slope: CH_SLOPE, z0: 0.56, binD: 1.8, y0: CH_Y0, tableY: CH_Y0 - CH_LC * Math.tan(CH_SLOPE) });

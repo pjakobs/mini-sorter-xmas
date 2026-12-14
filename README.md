@@ -13,7 +13,7 @@ It is 18:00 on Christmas Eve and the sleighs leave at midnight. Presents arrive 
 - **Express presents** (gold, ⚡) score triple if their sleigh leaves within 45 s of their arrival: dispatch early, or wait for a full sleigh?
 - **Incidents:** the scanner reboots three times (every label a no-read for 10 s) and there is a rush of last-minute shoppers before Europe's last sleigh.
 - **The elf** shows up three times, riding a present on the loop. Click it within 9 s (it hops when it is about to leave) for a bonus; missing it costs nothing.
-- Coal for the naughty list and the odd pony go to the coal bunker by themselves.
+- Coal for the naughty list and the odd pony go to the dump chute by themselves.
 - Two presents a shift are double reads: Grandma and Grandpa both put a label on them (an Americas city and one for the region the right-hand sleigh serves). The scanner can't choose, so they go to the coding desk, and either sleigh counts as right.
 
 The start card only shows the goal and the keys. The game explains the rest where it happens rather than in messages: a short label rides along with coal, ponies, double reads and the elf; the sleigh cards count down express presents and turn gold when full; the streak badge flashes red when a streak breaks. A sleigh's chute takes 9 presents; when it's full (a blinking FULL plate over the chute) or the sleigh is away (AWAY), its presents go round again, and the sleigh card counts them ("↻ 2 going round"). The first one gets a label saying why. Only five messages appear in a good shift: the first no-read, the first sleigh leaving, the first streak, the 21:40 warning and the 22:00 last call. Messages stay long enough to read (about 15 characters a second) and wait while the game is paused.
@@ -84,7 +84,7 @@ GitHub runs `npm test` on every push and pull request (`.github/workflows/test.y
 | `js/fx.js` | Sparkle bursts (sleighs taking off, the elf, snowball splats), one reused particle pool |
 | `js/snow.js` | Snowballs: click anywhere to throw one; it splats and leaves a patch that melts |
 | `js/parcels.js` | Presents, coal and pony crates: size, weight, label and mesh; the parcel list |
-| `js/sorter.js` | Loop frame and lights, trays, the two sleigh chutes and the coal bunker, sleigh flights (`chuteInfo`, `takeBin`, `launchSleigh`, `setChuteSign`, `sortStats`) |
+| `js/sorter.js` | Loop frame and lights, trays, the two sleigh chutes and the dump chute, sleigh flights (`chuteInfo`, `takeBin`, `launchSleigh`, `setChuteSign`, `sortStats`) |
 | `js/infeed.js` | Belt, merge belt, scale, label scanner, light grid and the merge onto a tray (`onInfeed` for station readings) |
 | `js/robot.js` | Robot arm (with Santa hat) and pallet (`requestPick`, `robotStatus`) |
 | `js/ui.js` | Game console, coding desk, present information panel, toasts, incident banners, floating points, no-read markers, clicking in the 3D view |
