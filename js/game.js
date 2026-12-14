@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { CAP } from './layout.js';
 import { settings } from './state.js';
 import { allParcels } from './parcels.js';
-import { chuteInfo, setChuteOpen, sortStats, takeBin, binParcels, launchSleigh, setChuteSign, sleighGroup, sleighSpot } from './sorter.js';
+import { onRefused, chuteInfo, setChuteOpen, sortStats, takeBin, binParcels, launchSleigh, setChuteSign, sleighGroup, sleighSpot } from './sorter.js';
 import { onInfeed } from './infeed.js';
 import { requestPick, robotStatus, robotTurret } from './robot.js';
 import { showElf, hideElf, elfShown, ELF_ON_SLEIGH } from './elf.js';
@@ -134,6 +134,13 @@ onInfeed('measured', p => {
   if (!p.spec || g.phase === 'ready' || p.spec.kind !== 'pony') return;
   p.dest = 'X'; p.noRead = false; g.score.ponies++;
   emit({ tone: 'info', sound: 'blip', float: { at: p.mesh.position, follow: p.mesh, text: '🐴 Too big: to the bunker', label: true } });
+});
+
+// A chute turns a present away: the first time, a label on the present says why
+onRefused((p, why) => {
+  if (g.phase !== 'playing' || !p.spec || p.missed) return;
+  tip('refused', { tone: 'bad', float: { at: p.mesh.position, follow: p.mesh, label: true,
+    text: why === 'full' ? '↻ Sleigh full: going round' : '↻ Sleigh away: going round' } });
 });
 
 // ---------- Player actions ----------
@@ -440,10 +447,12 @@ export function gameState() {
     sleighs: SLEIGHS.map(key => {
       const sl = g.sleighs[key], info = chuteInfo(key), leg = routeAt(key, g.t);
       const bin = binParcels(key);
+      // Presents for this sleigh that its chute has turned away at least once and are going round
+      const circling = allParcels().filter(p => p.dest === key && p.state === 'carrier' && p.recirc > 0 && !p.noRead && !p.missed).length;
       const expressLeft = bin.filter(p => p.spec && p.spec.express && g.t <= p.spec.t + EXPRESS_SECS).map(p => (p.spec ? p.spec.t : 0) + EXPRESS_SECS - g.t);
       return { key, mode: sl.mode, closing: !!sl.closing, back: Math.max(0, sl.back - g.t), region: sl.region,
         regionName: regionName(sl.region), leaves: clockText(sl.closing ? g.t : leg.until), onBoard: info.bin.length, sliding: info.sliding, cap: CAP,
-        express: bin.map(p => !!p.spec && p.spec.express), expressLeft: expressLeft.length ? Math.ceil(Math.min(...expressLeft)) : null };
+        express: bin.map(p => !!p.spec && p.spec.express), circling, expressLeft: expressLeft.length ? Math.ceil(Math.min(...expressLeft)) : null };
     }),
   };
 }

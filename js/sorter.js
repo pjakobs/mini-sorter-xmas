@@ -43,6 +43,7 @@ import { burst } from './fx.js';
  * @property {THREE.MeshBasicMaterial} lampMat
  * @property {{ draw: (title: string, sub: string) => void }} sign
  * @property {Sleigh | null} sleigh
+ * @property {THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null} plate FULL / AWAY / CLOSED above the sign (sleigh chutes only)
  */
 /**
  * A sleigh and its team. mode: home at the chute · leaving: presents hop on, the team runs, takes
@@ -152,6 +153,16 @@ function signTexture(color) {
   };
   return { tex, draw };
 }
+
+/** @param {string} text @param {string} bg @param {string} fg */
+function plateTexture(text, bg, fg) {
+  const [c, x] = drawing(256, 92);
+  x.fillStyle = bg; x.beginPath(); x.roundRect(2, 2, 252, 88, 14); x.fill();
+  x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = 'bold 66px "Barlow Condensed", "Arial Narrow", sans-serif'; x.fillText(text, 128, 50, 236);
+  return new THREE.CanvasTexture(c);
+}
+const PLATES = { full: plateTexture('FULL', '#f2b705', '#1a2330'), away: plateTexture('AWAY', '#c0392b', '#ffffff'), closed: plateTexture('CLOSED', '#c0392b', '#ffffff') };
 
 /**
  * A reindeer facing +z with its hooves at y = 0; the lead one gets a glowing red nose
@@ -299,10 +310,21 @@ function makeChute(key, s, sleigh = true) {
   lamp.position.set(postX, 2.52, zEnd - 0.1);
   g.add(lamp);
 
+  // A status plate above the lamp: FULL blinks yellow, AWAY / CLOSED in red (see updatePlates)
+  /** @type {Chute['plate']} */
+  let plate = null;
+  if (sleigh) {
+    plate = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.65), new THREE.MeshBasicMaterial({ map: PLATES.full, transparent: true }));
+    plate.position.set(postX, 3.15, zEnd - 0.15);
+    plate.rotation.y = Math.PI;
+    plate.visible = false;
+    g.add(plate);
+  }
+
   /** @type {Chute['slots']} */
   const slots = [];
   for (const z of [0.35, 0.9, 1.45]) for (const x of [-0.58, 0, 0.58]) slots.push({ x, z: CH.z0 + CH.Lc + z, m: null });
-  return { key, s, p, slots, count: 0, open: true, autoClear: !sleigh, lampMat, sign: st, sleigh: sleigh ? makeSleigh(g, COL[key]) : null };
+  return { key, s, p, slots, count: 0, open: true, autoClear: !sleigh, lampMat, sign: st, sleigh: sleigh ? makeSleigh(g, COL[key]) : null, plate };
 }
 /** @type {Record<Dest, Chute>} */
 const chutes = { A: makeChute('A', BACK0 + 3.5), B: makeChute('B', BACK0 + 8), X: makeChute('X', S_REJECT, false) };
@@ -390,6 +412,25 @@ export function setChuteSign(key, title, sub) {
   chutes[key].sign.draw(title, sub);
 }
 
+/** @type {((p: Parcel, why: 'full' | 'closed') => void)[]} */
+const refusedListeners = [];
+/** Calls fn when a chute turns a present away (full, or closed while its sleigh is away) and it goes round again @param {(p: Parcel, why: 'full' | 'closed') => void} fn */
+export function onRefused(fn) { refusedListeners.push(fn); }
+
+let plateT = 0;
+/** The status plates: FULL blinks, AWAY while the sleigh is out, CLOSED when its route is over @param {number} dt */
+function updatePlates(dt) {
+  plateT += dt;
+  for (const ch of Object.values(chutes)) {
+    const plate = ch.plate;
+    if (!plate) continue;
+    const st = chuteStatus(ch), out = !!ch.sleigh && ch.sleigh.mode !== 'home';
+    const tex = st === 'full' ? PLATES.full : st === 'closed' ? (out ? PLATES.away : PLATES.closed) : null;
+    plate.visible = !!tex && (st !== 'full' || plateT % 0.8 < 0.55);
+    if (tex && plate.material.map !== tex) { plate.material.map = tex; plate.material.needsUpdate = true; }
+  }
+}
+
 /** @param {Dest} key @param {boolean} open */
 export function setChuteOpen(key, open) {
   chutes[key].open = open;
@@ -444,6 +485,7 @@ const cp = pathAt(0);
  * @param {number} dt seconds
  */
 export function moveCarriers(dt) {
+  updatePlates(dt);
   const v = settings.speed;
   loopPos = mod(loopPos + v * dt);
   const lead = v / K_DAMP;
@@ -474,6 +516,7 @@ export function moveCarriers(dt) {
         } else {
           stats.recirc++;
           p.recirc++;
+          if (!p.noRead) refusedListeners.forEach(fn => fn(p, ch.open ? 'full' : 'closed'));
         }
       }
     }

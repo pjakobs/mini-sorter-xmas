@@ -104,7 +104,7 @@ function setSpeed(v) {
   $('capOut').textContent = perH.toLocaleString('en-US') + ' trays/h · ' + N + ' trays · no-read risk ' + Math.round(noReadChance(v) * 100) + '%';
 }
 
-/** @type {Partial<Record<Sleigh, { root: HTMLElement, name: HTMLElement, pill: HTMLElement, route: HTMLElement, slots: HTMLElement, express: HTMLElement, go: HTMLButtonElement }>>} */
+/** @type {Partial<Record<Sleigh, { root: HTMLElement, name: HTMLElement, pill: HTMLElement, route: HTMLElement, slots: HTMLElement, express: HTMLElement, circling: HTMLElement, go: HTMLButtonElement }>>} */
 const sleighEls = {};
 /** Engineer view: the panel with the stations' readings; toggled with E or the 🔧 button */
 let toggleEngineer = () => {};
@@ -137,7 +137,7 @@ function bindControls() {
   setSpeed(settings.speed);
   for (const key of SLEIGHS) {
     const root = $('sleigh' + key);
-    const els = { root, name: role(root, 'name'), pill: role(root, 'pill'), route: role(root, 'route'), slots: role(root, 'slots'), express: role(root, 'express'), go: /** @type {HTMLButtonElement} */ (role(root, 'go')) };
+    const els = { root, name: role(root, 'name'), pill: role(root, 'pill'), route: role(root, 'route'), slots: role(root, 'slots'), express: role(root, 'express'), circling: role(root, 'circling'), go: /** @type {HTMLButtonElement} */ (role(root, 'go')) };
     els.slots.innerHTML = '<i></i>'.repeat(9);
     els.go.addEventListener('click', () => doDispatch(key));
     sleighEls[key] = els;
@@ -683,6 +683,8 @@ export function refreshUI() {
       el.express.textContent = '⚡ express: leave within ' + sl.expressLeft + ' s';
       el.express.classList.toggle('urgent', sl.expressLeft <= 10);
     }
+    el.circling.hidden = !sl.circling || gone;
+    el.circling.textContent = '↻ ' + sl.circling + ' going round';
     el.go.disabled = st.phase !== 'playing' || sl.mode !== 'loading' || sl.closing || sl.onBoard === 0;
     el.root.classList.toggle('ready', !el.go.disabled && sl.onBoard >= sl.cap);
     el.root.classList.toggle('almost', !el.go.disabled && sl.onBoard >= sl.cap - 2 && sl.onBoard < sl.cap);

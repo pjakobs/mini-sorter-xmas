@@ -198,6 +198,7 @@ button.icon { border: none; background: none; padding: 0 2px; font-size: 16px; l
 .slots i.on.x { background: var(--gold) !important; border-color: #b8860b !important; }
 .express-left { font-size: 12px; font-weight: 600; color: #9a6b00; }
 .express-left.urgent { color: var(--stop); animation: pulse 0.6s ease-in-out infinite; }
+.circling { font-size: 12px; font-weight: 600; color: var(--stop); }
 .sleigh.almost { border-color: var(--gold); }
 .slots i.coming { background: repeating-linear-gradient(135deg, var(--field) 0 3px, var(--line) 3px 6px); }
 button.go { font-family: var(--font-display); font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; display: flex; align-items: center; justify-content: center; gap: 8px; }
