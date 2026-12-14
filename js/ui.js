@@ -375,17 +375,17 @@ function showEnd() {
     : pts > before ? 'Your best was ' + before + '.' : 'Your best so far: ' + before + '.';
   $('endNewBest').hidden = !(before != null && pts > before);
   // Achievements: this shift's light up (NEW! the first time), the others are grey with how to earn them
-  const had = loadBadges(), got = st.achievements, all = saveBadges([...had, ...got]);
+  const had = loadBadges(), got = st.achievements;
+  saveBadges([...had, ...got]);
   $('endBadges').innerHTML = ACHIEVEMENTS.map(a => {
     const on = got.includes(a.id), fresh = on && !had.includes(a.id);
     return `<span class="badge${on ? ' on' : had.includes(a.id) ? ' had' : ''}" title="${esc(a.name + ': ' + a.how)}">`
       + `${fresh ? '<em>New</em>' : ''}<i>${a.icon}</i><b>${esc(a.name)}</b></span>`;
   }).join('');
-  // This shift's tiles are above; this line is about all your shifts (the collection), except for the rare perfect night
-  const n = ACHIEVEMENTS.length;
-  $('endBadgeNote').textContent = got.length === n ? 'All ' + n + ' in one shift! 🎄 A perfect night.'
-    : all.length === n ? 'Your collection: ' + n + ' of ' + n + ', complete'
-    : 'Your collection: ' + all.length + ' of ' + n + ' · hover a tile to see how to earn it';
+  // The tiles say it all (lit, faded, grey; hover for how); a line only for the rare perfect night
+  const perfect = got.length === ACHIEVEMENTS.length;
+  $('endBadgeNote').textContent = perfect ? 'All ' + ACHIEVEMENTS.length + ' in one shift! 🎄 A perfect night.' : '';
+  $('endBadgeNote').hidden = !perfect;
   const url = location.origin + location.pathname;
   shareBase = `🎄 North Pole Sort Centre · ${pts} pts\n`
     + `🛷 ${s.delivered} delivered · ❌ ${s.wrong} wrong · ⏰ ${s.missed} missed · 🔥 ${s.bestStreak} streak · 🧝 ${s.elves}/${s.elvesSeen}`
