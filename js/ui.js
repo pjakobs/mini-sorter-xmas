@@ -123,7 +123,8 @@ function doCode(key) {
   play('click');
   const to = routeAt(key, gameState().t).region;
   if (p.spec && REGIONS[p.spec.region] && to !== p.spec.region && !(p.spec.alt && to === p.spec.alt.region)) {
-    toast(p.spec.city + ' is not in ' + REGIONS[routeAt(key, gameState().t).region].name + '… that present is on its way to the wrong sleigh.', 'bad');
+    // A red label rides along with the present, instead of a message in the corner
+    addFloat(p.mesh.getWorldPosition(new THREE.Vector3()), '❌ ' + p.spec.city + ' isn’t in ' + (to === 'AM' ? 'the ' : '') + REGIONS[to].name, true, p.mesh, true);
     play('buzz');
   }
   if (selected === p) renderInfo(true);

@@ -252,6 +252,7 @@ button kbd { font-family: var(--font-mono); text-transform: none; letter-spacing
 }
 .float.bad { color: #ff6b6b; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
 .float.label { font-size: 19px; font-weight: 600; padding: 3px 10px; border-radius: 12px; background: rgba(13, 27, 46, 0.78); text-shadow: none; }
+.float.label.bad { background: rgba(160, 30, 40, 0.9); color: #fff; }
 
 /* ---------- Start and end cards ---------- */
 .card.wide { width: min(900px, 100%); }
