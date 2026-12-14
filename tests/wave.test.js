@@ -1,7 +1,7 @@
 // Unit tests for the game's rules. wave.js has no Three.js or DOM, so these run straight in Node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWave, makeIncidents, clockText, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, newSeed, prng, RECIPE, ARRIVALS, RUSH, START_LOAD, SHIFT_SECS, LAST_ARRIVAL, LEAD_SECS, EU_LEAD_SECS, REGIONS } from '../js/wave.js';
+import { makeWave, makeIncidents, clockText, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, newSeed, prng, RECIPE, ARRIVALS, RUSH, LATE_RUSH, START_LOAD, speedMultiplier, speedBonusFor, totalPoints, earnedPoints, SHIFT_SECS, LAST_ARRIVAL, LEAD_SECS, EU_LEAD_SECS, REGIONS } from '../js/wave.js';
 
 test('the clock runs from 18:00 to midnight in a three-minute shift', () => {
   assert.equal(clockText(0), '18:00');
@@ -39,7 +39,7 @@ test('every shift has exactly the same ingredients, so the best possible score i
 });
 
 test('the presents build up, arrive in order and in time for their sleighs', () => {
-  assert.ok(ARRIVALS.length >= 60 && ARRIVALS.length <= 85, `${ARRIVALS.length} arrivals`);
+  assert.ok(ARRIVALS.length >= 60 && ARRIVALS.length <= 95, `${ARRIVALS.length} arrivals`);
   for (let i = 1; i < ARRIVALS.length; i++) assert.ok(ARRIVALS[i] >= ARRIVALS[i - 1]); // the running start arrives together
   assert.ok(ARRIVALS[ARRIVALS.length - 1] < LAST_ARRIVAL);
   assert.ok(ARRIVALS.filter(t => t >= 100 && t < 160).length > ARRIVALS.filter(t => t < 60).length, 'busier late than early');
@@ -93,11 +93,22 @@ test('the streak doubles points from the 5th right present in a row and triples 
 test('incidents: the same kinds in the same windows every shift, in order, never overlapping', () => {
   for (const seed of SEEDS) {
     const inc = makeIncidents(seed);
-    assert.deepEqual(inc.map(i => i.kind), ['elf', 'jam', 'outage', 'rush', 'elf', 'outage', 'outage', 'elf', 'jam']);
+    assert.deepEqual(inc.map(i => i.kind), ['elf', 'jam', 'outage', 'rush', 'elf', 'outage', 'outage', 'rush', 'jam', 'elf']);
     assert.deepEqual(inc.filter(i => i.kind === 'elf').map(i => i.spot), ['present', 'present', 'present'], 'the elf rides presents');
     assert.deepEqual(inc.find(i => i.kind === 'rush'), { ...RUSH }, 'the rush is always at the same moment');
     assert.ok(inc[0].kind === 'elf' && inc[0].t >= 15 && inc[0].t <= 21, 'the first elf comes early');
-    for (let i = 1; i < inc.length; i++) assert.ok(inc[i].t >= inc[i - 1].t + inc[i - 1].len, `seed ${seed}: incident ${i} overlaps`);
+    // Nothing overlaps, except that a rush is a stretch of time things happen in, and an elf may come
+    // while a jam nobody freed is still waiting for the elves
+    const events = inc.filter(i => i.kind !== 'rush');
+    for (let i = 1; i < events.length; i++) {
+      const a = events[i - 1], b = events[i];
+      if (a.kind === 'jam' && b.kind === 'elf') continue;
+      assert.ok(b.t >= a.t + a.len, `seed ${seed}: ${a.kind} at ${a.t} and ${b.kind} at ${b.t} overlap`);
+    }
+    const late = inc.find(i => i.kind === 'rush' && i.late);
+    assert.deepEqual(late, { ...LATE_RUSH }, 'the late rush is always at the same moment');
+    const jam2 = inc.filter(i => i.kind === 'jam')[1];
+    assert.ok(jam2.t >= LATE_RUSH.t && jam2.t < LATE_RUSH.t + LATE_RUSH.len, 'the second jam comes in the late rush');
     assert.ok(inc[inc.length - 1].t + inc[inc.length - 1].len < SHIFT_SECS);
     for (const o of inc.filter(i => i.kind === 'outage')) {
       assert.ok(o.t + o.len <= LAST_ARRIVAL, `seed ${seed}: a scanner reboot at ${o.t} s would find no presents left to scan`);
@@ -128,6 +139,22 @@ test('two double reads a shift: an Americas present with a second label for slei
 test('a running start: the first presents are in the sack at 18:00', () => {
   assert.equal(ARRIVALS.filter(t => t === 0).length, START_LOAD);
   assert.ok(ARRIVALS.filter(t => t < 10).length >= START_LOAD + 2, 'and more follow straight away');
+});
+
+test('the speed bonus: ×1 up to the default speed, ×1.5 at the top, from the shift average', () => {
+  assert.equal(speedMultiplier(1.2), 1);
+  assert.equal(speedMultiplier(2.4), 1);
+  assert.equal(speedMultiplier(4.5), 1.5);
+  assert.ok(Math.abs(speedMultiplier(3.45) - 1.25) < 1e-9);
+  const s = { delivered: 60, express: 8, streakBonus: 600, fullSleighs: 6, elves: 3, wrong: 2, laps: 10, missed: 3 };
+  assert.equal(earnedPoints(s), 600 + 160 + 600 + 120 + 45);
+  assert.equal(speedBonusFor(s, 4.5), Math.round(earnedPoints(s) * 0.5));
+  assert.equal(totalPoints({ ...s, speedBonus: 100 }), earnedPoints(s) + 100 - 40 - 10 - 30, 'mistakes are not multiplied');
+});
+
+test('the last hour is the busiest: the late rush brings presents faster than the first one', () => {
+  const per = (/** @type {{ t: number, len: number }} */ r) => ARRIVALS.filter(t => t >= r.t && t < r.t + r.len).length / r.len;
+  assert.ok(per(LATE_RUSH) > per(RUSH), `late ${per(LATE_RUSH).toFixed(2)}/s vs ${per(RUSH).toFixed(2)}/s`);
 });
 
 test('the rush brings more presents in its window', () => {

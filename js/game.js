@@ -13,7 +13,7 @@ import { warnJam, jamNow, knockJam, freeJam } from './jam.js';
 import { setFlicker } from './scene.js';
 import { requestPick, robotStatus, robotTurret } from './robot.js';
 import { showElf, hideElf, elfShown, ELF_ON_SLEIGH } from './elf.js';
-import { JAM_WARN, JAM_MAX, JAM_HITS, SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGIONS, ROUTES, makeWave, makeIncidents, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, clockText } from './wave.js';
+import { JAM_WARN, JAM_MAX, JAM_HITS, SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGIONS, ROUTES, makeWave, makeIncidents, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, clockText, totalPoints, speedBonusFor, speedMultiplier } from './wave.js';
 
 /** @typedef {import('./parcels.js').Parcel} Parcel */
 /** @typedef {import('./wave.js').Spec} Spec */
@@ -48,7 +48,9 @@ const g = {
   /** @type {Spec[]} presents arrived in Santa's sack, not yet handed to the robot */
   sack: [],
   score: { delivered: 0, express: 0, streakBonus: 0, wrong: 0, laps: 0, missed: 0, fullSleighs: 0, elves: 0, elvesSeen: 0,
-    coal: 0, ponies: 0, noReads: 0, coded: 0, bestStreak: 0 },
+    coal: 0, ponies: 0, noReads: 0, coded: 0, bestStreak: 0, speedBonus: 0 },
+  /** Belt speed × time so far, for the shift's average speed (the speed bonus) */
+  speedSum: 0,
   /** For the Sharp eyes achievement (not part of the score) @type {import('./achievements.js').CodingRecord} */
   coding: { codedWrong: 0, noReadLaps: 0 },
   /** The tray jam going on now @type {{ phase: 'warn' | 'jammed', until: number, start: number, hits: number, c: import('./sorter.js').Carrier } | null} */
@@ -93,10 +95,10 @@ function tip(key, first, later) {
 
 /** The score: the sum of the points for everything counted so far */
 export function points() {
-  const s = g.score;
-  return s.delivered * SCORE.delivered + s.express * SCORE.express + s.streakBonus + s.fullSleighs * SCORE.fullSleigh
-    + s.elves * SCORE.elf + s.wrong * SCORE.wrong + s.laps * SCORE.lap + s.missed * SCORE.missed;
+  return totalPoints(g.score);
 }
+/** The average belt speed over the shift so far (m/s) */
+export const avgSpeed = () => (g.t > 0 ? g.speedSum / g.t : settings.speed);
 
 /** @param {Region} r */
 const regionName = r => REGIONS[r].name;
@@ -263,6 +265,26 @@ function markMissed(gone) {
   return n;
 }
 
+/**
+ * Midnight: coal and ponies the scanner or the light grid never got to (still in the sack, on the
+ * robot or on the belt; only when the loop is badly blocked) are dealt with by hand, so every
+ * arrival is accounted for
+ */
+function handleLeftovers() {
+  g.sack = g.sack.filter(sp => {
+    if (sp.kind === 'coal') g.score.coal++;
+    else if (sp.kind === 'pony') g.score.ponies++;
+    else return true;
+    return false;
+  });
+  for (const p of allParcels()) {
+    const sp = p.spec;
+    if (!sp || (p.state !== 'robot' && p.state !== 'belt')) continue;
+    if (sp.kind === 'coal' && !p.coded) { p.coded = 'scanner'; p.dest = 'X'; g.score.coal++; }
+    else if (sp.kind === 'pony' && p.dest !== 'X') { p.dest = 'X'; g.score.ponies++; }
+  }
+}
+
 // ---------- Shift ----------
 /**
  * Starts the shift for this seed (one per day, the same for everyone)
@@ -274,7 +296,7 @@ export function startShift(seed) {
   g.wave = makeWave(seed);
   g.incidents = makeIncidents(seed);
   g.nextIncident = 0;
-  g.t = 0; g.next = 0; g.sack = [];
+  g.t = 0; g.next = 0; g.sack = []; g.speedSum = 0;
   g.lastRecirc = sortStats().recirc;
   settings.auto = false;
   settings.robotPace = ROBOT_PACE;
@@ -301,6 +323,9 @@ export function updateGame(dt) {
   if (g.phase === 'ending') { finishShift(dt); return; }
 
   g.t += dt;
+  // The speed bonus follows the average belt speed over the whole shift
+  g.speedSum += settings.speed * dt;
+  g.score.speedBonus = speedBonusFor(g.score, avgSpeed());
   // Arrivals go into Santa's sack; the robot takes the next one as soon as it has nothing queued
   while (g.next < g.wave.length && g.wave[g.next].t <= g.t) g.sack.push(g.wave[g.next++]);
   if (g.sack.length && robotStatus().queued === 0) {
@@ -351,6 +376,7 @@ export function updateGame(dt) {
     for (const key of SLEIGHS) setChuteOpen(key, false);
     if (elfShown()) hideElf(false);
     const n = markMissed(() => true); // counted for the end card, which follows in a moment
+    handleLeftovers();
     emit({ tone: n ? 'bad' : 'info', sound: 'whoosh' });
   }
 }
@@ -359,6 +385,7 @@ export function updateGame(dt) {
 const BANNERS = {
   outage: { title: 'Scanner rebooting!', sub: 'For ' + OUTAGE_SECS + ' seconds every present passing the scanner becomes a no-read. Watch the coding desk.', log: 'WARN  scanner-1: watchdog timeout, restarting' },
   rush: { title: 'Rush hour!', sub: 'Last-minute shoppers: presents arrive twice as fast. Europe’s sleigh leaves at 22:00.', log: 'INFO  infeed: arrival rate ×2.2' },
+  late: { title: 'Last-minute panic!', sub: 'The very last orders pour in, twice as fast, until the sack is closed at 23:12.', log: 'WARN  infeed: arrival rate ×2.2, queue building' },
 };
 // ---------- Tray jams ----------
 /** @param {import('./sorter.js').Carrier} c */
@@ -418,7 +445,7 @@ function runIncidents() {
       g.outageUntil = inc.t + inc.len;
       emit({ tone: 'bad', sound: 'alarm', banner: BANNERS.outage });
     } else if (inc.kind === 'rush') {
-      emit({ tone: 'info', sound: 'whoosh', banner: BANNERS.rush });
+      emit({ tone: inc.late ? 'bad' : 'info', sound: inc.late ? 'alarm' : 'whoosh', banner: inc.late ? BANNERS.late : BANNERS.rush });
     } else if (inc.kind === 'jam') {
       // A tray in view starts to rattle; JAM_WARN seconds later it jams (runJam)
       const c = jamTray();
@@ -516,6 +543,7 @@ export function gameState() {
     points: points(),
     score: { ...g.score },
     coding: { ...g.coding },
+    avgSpeed: avgSpeed(), speedMultiplier: speedMultiplier(avgSpeed()),
     jam: g.jam ? { phase: g.jam.phase, hits: g.jam.hits, tray: g.jam.c.i + 1 } : null,
     jamsFixed: g.jamsFixed.slice(), jamsAuto: g.jamsAuto, jamsPrevented: g.jamsPrevented,
     achievements: earned(g.score, g.coding),

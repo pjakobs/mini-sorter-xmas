@@ -358,6 +358,7 @@ function showEnd() {
     ['Delivered', s.delivered + ' × +' + SCORE.delivered, s.delivered * SCORE.delivered],
     ['Express on time ⚡', s.express + ' × +' + SCORE.express, s.express * SCORE.express],
     ['Streak bonus 🔥', 'best streak ' + s.bestStreak, s.streakBonus],
+    ['Speed bonus 🚀', 'avg ' + st.avgSpeed.toFixed(1) + ' m/s · ×' + st.speedMultiplier.toFixed(2), s.speedBonus],
     ['Full sleighs', s.fullSleighs + ' × +' + SCORE.fullSleigh, s.fullSleighs * SCORE.fullSleigh],
     ['Elves caught 🧝', s.elves + ' of ' + s.elvesSeen, s.elves * SCORE.elf],
     ['Wrong sleigh', s.wrong + ' × −' + -SCORE.wrong, s.wrong * SCORE.wrong],
@@ -772,6 +773,10 @@ export function tickGame(dt) {
 export function refreshUI() {
   const st = gameState();
   $('clock').textContent = st.clock;
+  // The speed bonus so far: it follows the shift's average speed, not the speed right now
+  $('bonusOut').textContent = st.phase === 'ready' ? 'Faster than 2.4 m/s on average: up to 1.5× the points'
+    : 'Shift average ' + st.avgSpeed.toFixed(1) + ' m/s → points ×' + st.speedMultiplier.toFixed(2);
+  $('bonusOut').classList.toggle('on', st.speedMultiplier > 1.005);
   $('clock').classList.toggle('late', st.phase === 'playing' && st.t > 160);
   $('score').textContent = String(st.points);
   const streak = $('streak');

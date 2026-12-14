@@ -5,7 +5,7 @@ import { ACHIEVEMENTS, earned } from '../js/achievements.js';
 import { RECIPE } from '../js/wave.js';
 
 const good = { delivered: 69, express: RECIPE.express, streakBonus: 820, wrong: 0, laps: 4, missed: 0, fullSleighs: 7, elves: 3, elvesSeen: 3,
-  coal: 4, ponies: 2, noReads: 28, coded: 28, bestStreak: 40 };
+  coal: 4, ponies: 2, noReads: 28, coded: 28, bestStreak: 40, speedBonus: 0 };
 const clean = { codedWrong: 0, noReadLaps: 0 };
 
 test('five achievements, each with an icon, a name and how to earn it', () => {
@@ -30,7 +30,7 @@ test('each one is lost by its own mistake', () => {
 
 test('doing nothing earns nothing, even though it makes no mistakes', () => {
   const idle = { delivered: 24, express: 0, streakBonus: 200, wrong: 0, laps: 153, missed: 46, fullSleighs: 2, elves: 0, elvesSeen: 3,
-    coal: 4, ponies: 2, noReads: 28, coded: 0, bestStreak: 15 };
+    coal: 4, ponies: 2, noReads: 28, coded: 0, bestStreak: 15, speedBonus: 0 };
   assert.deepEqual(earned(idle, clean), []);
   // Few presents but none wrong or missed is still not enough
   assert.deepEqual(earned({ ...idle, missed: 0, delivered: 39 }, clean), []);

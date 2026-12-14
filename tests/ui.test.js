@@ -103,7 +103,7 @@ test('at midnight the end card shows the score breakdown and a line to share', {
   assert.equal(r.end.endHidden, false);
   assert.equal(r.end.clock, '24:00');
   assert.equal(r.end.points, r.end.score);
-  assert.equal(r.end.rows, 9, 'eight score lines and a note');
+  assert.equal(r.end.rows, 10, 'nine score lines and a note');
   assert.match(r.end.share, new RegExp('^🎄 North Pole Sort Centre · ' + r.end.points + ' pts\n'));
   assert.equal(r.end.best, 'Your first shift.');
   assert.equal(r.end.badges, 5, 'all five achievements, earned or grey');

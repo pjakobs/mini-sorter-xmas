@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validate, rank, handlers, entryPath, parsePath, cleanName } from '../api/_board.js';
-import { RECIPE, SCORE } from '../js/wave.js';
+import { RECIPE, totalPoints, earnedPoints } from '../js/wave.js';
 
 const NOW = new Date(Date.UTC(2026, 11, 24, 10, 0));
 const presents = RECIPE.presents;
@@ -11,8 +11,7 @@ const presents = RECIPE.presents;
 function shift(over = {}) {
   const score = { delivered: presents - 4, express: 2, streakBonus: 200, wrong: 1, laps: 9, missed: 3, fullSleighs: 4,
     elves: 2, elvesSeen: 3, coal: 1, ponies: 1, noReads: 20, coded: 19, bestStreak: 15, ...over };
-  const points = score.delivered * SCORE.delivered + score.express * SCORE.express + score.streakBonus + score.fullSleighs * SCORE.fullSleigh
-    + score.elves * SCORE.elf + score.wrong * SCORE.wrong + score.laps * SCORE.lap + score.missed * SCORE.missed;
+  const points = totalPoints(/** @type {Parameters<typeof totalPoints>[0]} */ (/** @type {unknown} */ (score)));
   return { points, score };
 }
 /** @param {string} playerId @param {string} name @param {string} team @param {Partial<Record<string, number>>} [over] */
@@ -45,6 +44,16 @@ test('scores that do not fit the day are refused', () => {
   assert.match(err(body('abcdefgh12', '   ', '')), /name/);
   assert.match(err(body('NOT-VALID', 'P', '')), /player id/);
   assert.match(err(body('abcdefgh12', 'P', '', { laps: -1 })), /Bad value/);
+});
+
+test('the speed bonus counts, up to half of what was earned; a page without it still posts', () => {
+  const base = shift().score;
+  const max = Math.round(earnedPoints(/** @type {Parameters<typeof earnedPoints>[0]} */ (/** @type {unknown} */ (base))) * 0.5);
+  const ok = validate({ ...shift({ speedBonus: max }), playerId: 'abcdefgh12', name: 'P' }, NOW);
+  assert.ok(ok.ok, ok.ok ? '' : ok.error);
+  const tooMuch = validate({ ...shift({ speedBonus: max + 50 }), playerId: 'abcdefgh12', name: 'P' }, NOW);
+  assert.ok(!tooMuch.ok);
+  assert.ok(validate({ ...shift(), playerId: 'abcdefgh12', name: 'P' }, NOW).ok, 'no speedBonus field: counted as 0');
 });
 
 test('names are cleaned, and survive the trip through a file name, emoji and all', () => {

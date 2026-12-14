@@ -6,7 +6,7 @@
 // the ranking needs, so the ranking is built by listing the files, without opening them:
 //   scores/all/<player id>.<points>.<name>.<time>.json   (the name in base64url)
 // The file itself holds the full score breakdown, for looking into odd entries later.
-import { RECIPE, SCORE } from '../js/wave.js';
+import { RECIPE, SCORE, SPEED_BONUS, earnedPoints, totalPoints } from '../js/wave.js';
 
 /** @typedef {import('../js/game.js').GameState['score']} Score */
 /**
@@ -65,6 +65,10 @@ export function validate(body, now) {
     if (!Number.isInteger(v) || v < 0 || v > 5000) return { ok: false, error: 'Bad value for ' + k };
     score[k] = v;
   }
+  // The speed bonus (newer games send it; an older page doesn't): at most half of what was earned
+  const sb = s.speedBonus ?? 0;
+  if (!Number.isInteger(sb) || sb < 0 || sb > 5000) return { ok: false, error: 'Bad value for speedBonus' };
+  score.speedBonus = sb;
   const fails = [
     score.delivered + score.wrong + score.missed > RECIPE.presents,
     score.express > Math.min(RECIPE.express, score.delivered),
@@ -75,11 +79,10 @@ export function validate(body, now) {
     score.coded > score.noReads,
     score.bestStreak > score.delivered,
     score.streakBonus > 2 * (score.delivered * SCORE.delivered + score.express * SCORE.express),
+    score.speedBonus > Math.ceil(earnedPoints(/** @type {Parameters<typeof earnedPoints>[0]} */ (/** @type {unknown} */ (score))) * SPEED_BONUS.max),
   ];
   if (fails.some(Boolean)) return { ok: false, error: 'That score doesn’t fit the shift' };
-  const points = score.delivered * SCORE.delivered + score.express * SCORE.express + score.streakBonus
-    + score.fullSleighs * SCORE.fullSleigh + score.elves * SCORE.elf + score.wrong * SCORE.wrong
-    + score.laps * SCORE.lap + score.missed * SCORE.missed;
+  const points = totalPoints(/** @type {Parameters<typeof totalPoints>[0]} */ (/** @type {unknown} */ (score)));
   if (points !== Number(body.points)) return { ok: false, error: 'The points don’t add up' };
   return { ok: true, score, entry: { playerId, name, points, at: now.getTime() } };
 }
