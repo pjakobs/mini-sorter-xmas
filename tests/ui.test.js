@@ -50,8 +50,8 @@ test('A dispatches the left-hand Americas sleigh: it scores, empties and is away
 test('a no-read shows its city on the coding desk, and coding it takes it off', { skip }, () => {
   assert.equal(r.noRead.deskHidden, false);
   assert.ok(r.noRead.city.length > 0);
-  assert.match(r.noRead.codeA, /Europe.*→/);
-  assert.match(r.noRead.codeB, /←.*Americas/);
+  assert.match(r.noRead.codeA, /→.*Europe.*▶/);
+  assert.match(r.noRead.codeB, /◀.*Americas.*←/);
   assert.equal(parseInt(r.coded.desk, 10), parseInt(r.noRead.desk, 10) - 1);
 });
 

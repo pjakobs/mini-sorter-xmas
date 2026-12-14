@@ -47,17 +47,15 @@
       <div class="row"><span class="name"><i class="dot b"></i><span data-role="name">Americas</span></span></div>
       <div class="row"><span class="sub" data-role="route">leaves 24:00</span><span class="pill" data-role="pill">Loading</span></div>
       <div class="slots" data-role="slots"></div>
-      <span class="express-left" data-role="express" hidden></span>
-      <span class="circling" data-role="circling" hidden></span>
-      <button class="go" data-role="go">Dispatch <kbd>A</kbd></button>
+      <div class="sl-status"><span class="express-left" data-role="express" hidden></span><span class="circling" data-role="circling" hidden></span></div>
+      <button class="go b" data-role="go"><span data-role="goText">Dispatch</span><kbd>A</kbd></button>
     </div>
     <div class="sleigh" id="sleighA">
       <div class="row"><span class="name"><i class="dot a"></i><span data-role="name">Europe</span></span></div>
       <div class="row"><span class="sub" data-role="route">leaves 22:00</span><span class="pill" data-role="pill">Loading</span></div>
       <div class="slots" data-role="slots"></div>
-      <span class="express-left" data-role="express" hidden></span>
-      <span class="circling" data-role="circling" hidden></span>
-      <button class="go" data-role="go">Dispatch <kbd>D</kbd></button>
+      <div class="sl-status"><span class="express-left" data-role="express" hidden></span><span class="circling" data-role="circling" hidden></span></div>
+      <button class="go a" data-role="go"><span data-role="goText">Dispatch</span><kbd>D</kbd></button>
     </div>
   </section>
 
@@ -73,8 +71,8 @@
       </div>
       <p class="sub" id="deskNext" hidden></p>
       <div class="code-btns">
-        <button id="codeB"><kbd>←</kbd><i class="dot b"></i><span id="codeBName">Americas</span></button>
-        <button id="codeA"><span id="codeAName">Europe</span><i class="dot a"></i><kbd>→</kbd></button>
+        <button id="codeB" class="code b"><b>◀</b><span id="codeBName">Americas</span><kbd>←</kbd></button>
+        <button id="codeA" class="code a"><kbd>→</kbd><span id="codeAName">Europe</span><b>▶</b></button>
       </div>
     </div>
   </section>
@@ -167,7 +165,7 @@
       <span><kbd>A</kbd> <kbd>D</kbd></span><span>Send the left / right sleigh off</span>
       <span><kbd>←</kbd> <kbd>→</kbd></span><span>Send an unreadable present left / right</span>
       <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Sorter faster / slower. Faster: up to 1.5× the points, but more labels unreadable</span>
-      <span><kbd>click</kbd></span><span>Throw a snowball. Hit an elf 🧝 for bonus points</span>
+      <span><kbd>click</kbd></span><span>Throw a snowball: hit an elf 🧝 for bonus points, or knock a jammed tray loose</span>
       <span><kbd>Space</kbd> <kbd>Esc</kbd></span><span>Pause</span>
     </div>
     <p class="sub sides"><i class="dot b"></i> Left: the Americas &nbsp; <i class="dot a"></i> Right: Europe, after 22:00 Asia &amp; Oceania. The rest you'll learn as you play.</p>

@@ -119,7 +119,7 @@ function setSpeed(v) {
   $('capOut').textContent = perH.toLocaleString('en-US') + ' trays/h · ' + N + ' trays · no-read risk ' + Math.round(noReadChance(v) * 100) + '%';
 }
 
-/** @type {Partial<Record<Sleigh, { root: HTMLElement, name: HTMLElement, pill: HTMLElement, route: HTMLElement, slots: HTMLElement, express: HTMLElement, circling: HTMLElement, go: HTMLButtonElement }>>} */
+/** @type {Partial<Record<Sleigh, { root: HTMLElement, name: HTMLElement, pill: HTMLElement, route: HTMLElement, slots: HTMLElement, express: HTMLElement, circling: HTMLElement, goText: HTMLElement, go: HTMLButtonElement }>>} */
 const sleighEls = {};
 /** Engineer view: the panel with the stations' readings; toggled with E or the 🔧 button */
 let toggleEngineer = () => {};
@@ -152,7 +152,7 @@ function bindControls() {
   setSpeed(settings.speed);
   for (const key of SLEIGHS) {
     const root = $('sleigh' + key);
-    const els = { root, name: role(root, 'name'), pill: role(root, 'pill'), route: role(root, 'route'), slots: role(root, 'slots'), express: role(root, 'express'), circling: role(root, 'circling'), go: /** @type {HTMLButtonElement} */ (role(root, 'go')) };
+    const els = { root, name: role(root, 'name'), pill: role(root, 'pill'), route: role(root, 'route'), slots: role(root, 'slots'), express: role(root, 'express'), circling: role(root, 'circling'), goText: role(root, 'goText'), go: /** @type {HTMLButtonElement} */ (role(root, 'go')) };
     els.slots.innerHTML = '<i></i>'.repeat(9);
     els.go.addEventListener('click', () => doDispatch(key));
     sleighEls[key] = els;
@@ -653,6 +653,15 @@ function aim(e) {
   ray.setFromCamera(ndc, camera);
 }
 /** @returns {Parcel | null} call after aim */
+/** A present waiting for coding under the pointer: its red tag or the present itself @returns {Parcel | null} */
+function hitNoRead() {
+  const tags = [...markers.entries()];
+  const t = ray.intersectObjects(tags.map(([, sp]) => sp), false)[0];
+  if (t) { const e = tags.find(([, sp]) => sp === t.object); if (e) return e[0]; }
+  const p = hitParcel();
+  return p && p.noRead && codingQueue().includes(p) ? p : null;
+}
+
 function hitParcel() {
   const meshes = allParcels().map(p => p.mesh);
   const hit = ray.intersectObjects(meshes, true)[0];
@@ -705,6 +714,9 @@ function bindPointer() {
     if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5 || e.button !== 0) return;
     downAt = null;
     aim(e);
+    // A no-read on the loop, or its red tag: it goes to the coding desk (the mouse player's way to pick one)
+    const nr = hitNoRead();
+    if (nr) { deskParcel = nr; play('click'); refreshUI(); return; }
     // The cane in a rattling or jammed tray: the ball flies to where you clicked; it counts if the cane is there when it lands
     const onCane = jamPoint(ray);
     if (onCane) { if (ready()) throwSnowball(onCane, new THREE.Vector3(0, 1, 0), () => { landsOnJam(onCane)(); return true; }); return; }
@@ -734,7 +746,7 @@ function bindPointer() {
   canvas.addEventListener('pointermove', e => {
     if (e.buttons) return;
     aim(e);
-    canvas.style.cursor = elfHit(ray) || jamHit(ray) || (engineerOn() && hitParcel()) ? 'pointer' : 'crosshair';
+    canvas.style.cursor = elfHit(ray) || jamHit(ray) || hitNoRead() || (engineerOn() && hitParcel()) ? 'pointer' : 'crosshair';
   });
 }
 
@@ -799,12 +811,13 @@ export function refreshUI() {
     for (let i = 0; i < slots.length; i++) slots[i].className = i < sl.onBoard ? 'on' + (sl.express[i] ? ' x' : '') : i < sl.onBoard + sl.sliding ? 'coming' : '';
     el.express.hidden = sl.expressLeft == null || sl.mode !== 'loading';
     if (sl.expressLeft != null) {
-      el.express.textContent = '⚡ express: leave within ' + sl.expressLeft + ' s';
+      el.express.textContent = '⚡ leave within ' + sl.expressLeft + ' s';
       el.express.classList.toggle('urgent', sl.expressLeft <= 10);
     }
     el.circling.hidden = !sl.circling || gone;
     el.circling.textContent = '↻ ' + sl.circling + ' going round';
     el.go.disabled = st.phase !== 'playing' || sl.mode !== 'loading' || sl.closing || sl.onBoard === 0;
+    el.goText.innerHTML = 'Dispatch' + (sl.mode === 'loading' && !sl.closing && st.phase === 'playing' ? ' <small>' + sl.onBoard + '/' + sl.cap + '</small>' : '');
     el.root.classList.toggle('ready', !el.go.disabled && sl.onBoard >= sl.cap);
     el.root.classList.toggle('almost', !el.go.disabled && sl.onBoard >= sl.cap - 2 && sl.onBoard < sl.cap);
   }
