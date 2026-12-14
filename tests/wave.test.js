@@ -93,7 +93,7 @@ test('the streak doubles points from the 5th right present in a row and triples 
 test('incidents: the same kinds in the same windows every shift, in order, never overlapping', () => {
   for (const seed of SEEDS) {
     const inc = makeIncidents(seed);
-    assert.deepEqual(inc.map(i => i.kind), ['elf', 'outage', 'rush', 'elf', 'outage', 'outage', 'elf']);
+    assert.deepEqual(inc.map(i => i.kind), ['elf', 'jam', 'outage', 'rush', 'elf', 'outage', 'outage', 'elf', 'jam']);
     assert.deepEqual(inc.filter(i => i.kind === 'elf').map(i => i.spot), ['present', 'present', 'present'], 'the elf rides presents');
     assert.deepEqual(inc.find(i => i.kind === 'rush'), { ...RUSH }, 'the rush is always at the same moment');
     assert.ok(inc[0].kind === 'elf' && inc[0].t >= 15 && inc[0].t <= 21, 'the first elf comes early');

@@ -17,11 +17,13 @@
  * @property {{ toasts: string[] }} dispatchedLater
  * @property {Console & { city: string, codeA: string, codeB: string }} noRead
  * @property {Console} coded
+ * @property {{ tBefore: number, counted: boolean, prevented: number, jam: boolean, loop: number }} early
  * @property {PauseView & { slotsBefore: number, slotsAfter: number }} pause
  * @property {PauseView} resumed
  * @property {PauseView} tabHidden
  * @property {PauseView} resumedEsc
  * @property {Console} after22
+ * @property {{ warned: boolean, loopWhileJammed: number, banner: boolean, hitsCounted: boolean[], loopAfter: number, fixed: number, bannerAfter: boolean }} jam
  * @property {{ endHidden: boolean, points: string, share: string, rows: number, best: string, badges: number, badgeNote: string } & Console} end
  * @property {string[]} errors
  */
@@ -43,7 +45,8 @@ try {
   await import('../js/main.js');
   const { step } = await import('../js/simulation.js');
   const { refreshUI, tickGame, isPaused } = await import('../js/ui.js');
-  const { gameState, codingQueue, sleighOf } = await import('../js/game.js');
+  const { gameState, codingQueue, sleighOf, hitJam } = await import('../js/game.js');
+  const { settings } = await import('../js/state.js');
 
   /** @param {string} id */
   const $ = id => {
@@ -106,6 +109,13 @@ try {
   if (p && p.spec) press(sleighOf(p.spec.region) === 'A' ? 'ArrowRight' : 'ArrowLeft');
   r.coded = panel();
 
+  // The first tray jam: one snowball while it only rattles and it never stops the loop
+  const tBefore = gameState().t;
+  runUntil(() => gameState().jam?.phase === 'warn');
+  const early = hitJam();
+  run(0.5);
+  r.early = { tBefore, counted: early, prevented: gameState().jamsPrevented, jam: gameState().jam !== null, loop: settings.loop };
+
   // Space pauses (the leaderboard card, with the sorter blurred); while paused, the game keys do nothing
   /** @returns {PauseView} */
   const pauseView = () => ({ paused: isPaused(), cardHidden: $('boardCard').hidden === true, eyebrow: text('boardEyebrow'),
@@ -129,6 +139,16 @@ try {
   // Past 22:00 sleigh A serves Asia & Oceania
   runUntil(() => gameState().t > 125);
   r.after22 = panel();
+
+  // The second tray jam: it rattles, then stops the loop; three snowballs free it
+  runUntil(() => gameState().jam?.phase === 'warn');
+  const warned = gameState().jam?.phase === 'warn';
+  runUntil(() => gameState().jam?.phase === 'jammed');
+  run(1.2);
+  const loopWhileJammed = settings.loop, banner = $('banner').hidden !== true;
+  const hitsCounted = [hitJam(), hitJam(), hitJam()];
+  run(1.5);
+  r.jam = { warned, loopWhileJammed, banner, hitsCounted, loopAfter: settings.loop, fixed: gameState().jamsFixed.length, bannerAfter: $('banner').hidden !== true };
 
   // Midnight: the end card shows the score and a line to share
   runUntil(() => false);

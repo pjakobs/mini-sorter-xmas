@@ -22,6 +22,8 @@ export const SCORE = Object.freeze({
 });
 export const EXPRESS_SECS = 45;  // an express present must be on a sleigh that leaves within this long of arriving
 export const OUTAGE_SECS = 10;   // a scanner reboot: every present passing the scanner becomes a no-read
+/** A tray jam: it rattles for JAM_WARN seconds, then stops the loop until three snowballs free it, or the elves do after JAM_MAX */
+export const JAM_WARN = 2, JAM_MAX = 12, JAM_HITS = 3;
 export const ELF_SECS = 9;       // how long the elf stays before it scampers off (it hops in the last 2 s)
 /** Streak multiplier: right presents in a row (the streak) multiply each present's points. game.js
  * breaks the streak on a wrong sleigh, a missed present or a present that goes round again. */
@@ -131,7 +133,8 @@ export const newSeed = () => (Math.floor(Math.random() * 0x7fffffff) + 1);
  * only the exact moments vary. They never overlap; the first elf comes early, so something happens soon.
  * outage: the scanner reboots and every label is a no-read · rush: last-minute shoppers, presents
  * arrive more than twice as fast · elf: an elf hides somewhere for ELF_SECS (spot says where)
- * @typedef {{ kind: 'outage' | 'rush' | 'elf', t: number, len: number, spot?: 'present' | 'sleigh' | 'robot' }} Incident
+ * jam: a tray jams and stops the loop (it rattles first) until the player frees it with snowballs
+ * @typedef {{ kind: 'outage' | 'rush' | 'elf' | 'jam', t: number, len: number, spot?: 'present' | 'sleigh' | 'robot' }} Incident
  */
 
 /** The rush is always at the same moment, because it decides when presents arrive (see makeWave) */
@@ -139,7 +142,8 @@ export const RUSH = Object.freeze({ kind: /** @type {const} */ ('rush'), t: 76, 
 
 /**
  * A shift's incidents in time order: three scanner outages (early, just before Europe's last
- * sleigh, and later, while presents still arrive), the rush and three elves riding presents
+ * sleigh, and later, while presents still arrive), the rush, three elves riding presents and two
+ * tray jams (len is the longest a jam can last: the warning plus the time until the elves free it)
  * @param {number} seed
  * @returns {Incident[]}
  */
@@ -152,12 +156,14 @@ export function makeIncidents(seed) {
   const spots = ['present', 'present', 'present'];
   return [
     { kind: 'elf', t: at(15, 21), len: ELF_SECS, spot: spots[0] }, // the running start puts presents on the loop by then
+    { kind: 'jam', t: at(31, 33), len: JAM_WARN + JAM_MAX },
     { kind: 'outage', t: at(52, 60), len: OUTAGE_SECS },
     { ...RUSH },
     { kind: 'elf', t: at(96, 104), len: ELF_SECS, spot: spots[1] },
     { kind: 'outage', t: at(114, 120), len: OUTAGE_SECS },
     { kind: 'outage', t: at(134, 140), len: OUTAGE_SECS }, // ends before the last presents arrive
-    { kind: 'elf', t: at(150, 156), len: ELF_SECS, spot: spots[2] }, // rides presents already on the loop
+    { kind: 'elf', t: at(150, 154), len: ELF_SECS, spot: spots[2] }, // rides presents already on the loop
+    { kind: 'jam', t: at(163, 165), len: JAM_WARN + JAM_MAX }, // over before midnight even if nobody frees it
   ];
 }
 

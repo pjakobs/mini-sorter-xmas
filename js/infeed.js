@@ -287,8 +287,10 @@ export function updateInfeed(dt) {
   // Induction: the head parcel waits at the belt end until a free tray lines up with it,
   // then merges at an angle with its along-loop speed matched to the sorter, so the tray
   // stays directly beneath it while it slides across.
+  // The loop can stand still while the belt runs (a tray jam): then nothing merges
+  const loopV = v * settings.loop;
   const head = beltQ[0];
-  if (head && v > 0.05 && isAtBeltEnd(head)) {
+  if (head && loopV > 0.05 && isAtBeltEnd(head)) {
     const hp = head.mesh.position;
     const sp = S_INDUCT + (hp.x - IND.x) * IND.hx + (hp.z - IND.z) * IND.hz;
     const c = freeTrayAt(sp);
@@ -304,7 +306,7 @@ export function updateInfeed(dt) {
   // then tray friction brings it to rest at the tray centre.
   for (const m of merging.slice()) {
     const { p, c } = m;
-    const vl = m.lat > MERGE_DEC ? v : v * Math.max(0.12, Math.sqrt(m.lat / MERGE_DEC));
+    const vl = m.lat > MERGE_DEC ? loopV : loopV * Math.max(0.12, Math.sqrt(m.lat / MERGE_DEC));
     m.lat = Math.max(0, m.lat - vl * dt);
     const edge = TRAY_W / 2 + 0.04;
     const lift = Math.min(1, Math.max(0, (m.lat - (edge - 0.15)) / 0.15)) * (BY - TRAY_Y);

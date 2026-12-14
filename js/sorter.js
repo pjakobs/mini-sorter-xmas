@@ -412,6 +412,17 @@ export function setChuteSign(key, title, sub) {
   chutes[key].sign.draw(title, sub);
 }
 
+/**
+ * A tray for a jam: any empty one on the loop, so you never know where to look (the whole loop is
+ * in view; one at the far end is a harder throw)
+ * @returns {Carrier | null}
+ */
+export function jamTray() {
+  const free = carriers.filter(c => c.tiltT < 0 && !c.parcel && !c.reserved);
+  const pool = free.length ? free : carriers;
+  return pool[Math.floor(Math.random() * pool.length)] || null;
+}
+
 /** @type {((p: Parcel, why: 'full' | 'closed') => void)[]} */
 const refusedListeners = [];
 /** Calls fn when a chute turns a present away (full, or closed while its sleigh is away) and it goes round again @param {(p: Parcel, why: 'full' | 'closed') => void} fn */
@@ -486,7 +497,7 @@ const cp = pathAt(0);
  */
 export function moveCarriers(dt) {
   updatePlates(dt);
-  const v = settings.speed;
+  const v = settings.speed * settings.loop;
   loopPos = mod(loopPos + v * dt);
   const lead = v / K_DAMP;
   for (const c of carriers) {

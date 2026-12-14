@@ -23,7 +23,7 @@ const report = obj => { out.textContent = JSON.stringify(obj); };
 try {
   const { settings } = await import('../js/state.js');
   const { step } = await import('../js/simulation.js');
-  const { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, sleighOf, catchElf } = await import('../js/game.js');
+  const { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, sleighOf, catchElf, hitJam } = await import('../js/game.js');
   const { elfShown } = await import('../js/elf.js');
   const THREE = await import('three');
   const { allParcels } = await import('../js/parcels.js');
@@ -67,6 +67,14 @@ try {
   };
   /** Clicks the elf whenever it is out */
   const elfCatcher = () => { if (elfShown()) catchElf(new THREE.Vector3()); };
+  // Frees a jam the way a player would: a couple of seconds to see it and throw three snowballs
+  let jamSeen = -1;
+  /** @param {GameState} st */
+  const jamFixer = st => {
+    if (st.jam?.phase !== 'jammed') { jamSeen = -1; return; }
+    if (jamSeen < 0) jamSeen = st.t;
+    if (st.t - jamSeen > 2) hitJam();
+  };
   /** Dispatches a sleigh when it is full, or when the clock says it is now or never @param {GameState} st */
   const dispatcher = st => {
     for (const sl of st.sleighs) {
@@ -80,13 +88,13 @@ try {
   /** @type {{ [K in keyof GameResults]: () => GameResults[K] }} */
   const scenarios = {
     // A careful player: codes every no-read to the right sleigh, dispatches full sleighs
-    good() { return play(st => { coder('right')(); dispatcher(st); elfCatcher(); }); },
+    good() { return play(st => { coder('right')(); dispatcher(st); elfCatcher(); jamFixer(st); }); },
     // Nobody at the console
     idle() { return play(() => {}); },
     // Codes every no-read to the wrong sleigh
     wrong() { return play(st => { coder('wrong')(); dispatcher(st); }); },
     // The good player at top speed (4.5 m/s): more no-reads
-    fast() { settings.speed = 4.5; return play(st => { coder('right')(); dispatcher(st); }); },
+    fast() { settings.speed = 4.5; return play(st => { coder('right')(); dispatcher(st); jamFixer(st); }); },
   };
 
   const name = new URLSearchParams(location.search).get('scenario');

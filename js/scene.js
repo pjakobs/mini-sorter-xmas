@@ -156,6 +156,10 @@ const snow = new THREE.Points(flakeGeo, new THREE.PointsMaterial({ color: 0xffff
 scene.add(snow);
 
 let decorT = 0;
+let flicker = false;
+/** The string lights flicker while a tray jam has stopped the loop @param {boolean} on */
+export function setFlicker(on) { flicker = on; }
+
 /** Snow and twinkling lights; only for the eye, so the animation loop calls it and the tests don't @param {number} dt */
 export function updateDecor(dt) {
   decorT += dt;
@@ -167,7 +171,7 @@ export function updateDecor(dt) {
   }
   flakeGeo.attributes.position.needsUpdate = true;
   for (const b of bulbs) {
-    const k = 0.55 + 0.45 * Math.max(0, Math.sin(decorT * 2.2 + b.phase));
+    const k = flicker ? (Math.random() < 0.3 ? 0.08 : 0.35 + Math.random() * 0.4) : 0.55 + 0.45 * Math.max(0, Math.sin(decorT * 2.2 + b.phase));
     b.m.color.copy(b.on).multiplyScalar(k);
   }
 }

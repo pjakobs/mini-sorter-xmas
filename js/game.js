@@ -6,12 +6,14 @@ import * as THREE from 'three';
 import { CAP } from './layout.js';
 import { settings } from './state.js';
 import { allParcels } from './parcels.js';
-import { onRefused, chuteInfo, setChuteOpen, sortStats, takeBin, binParcels, launchSleigh, setChuteSign, sleighGroup, sleighSpot } from './sorter.js';
+import { jamTray, onRefused, chuteInfo, setChuteOpen, sortStats, takeBin, binParcels, launchSleigh, setChuteSign, sleighGroup, sleighSpot } from './sorter.js';
 import { onInfeed } from './infeed.js';
 import { earned } from './achievements.js';
+import { warnJam, jamNow, knockJam, freeJam } from './jam.js';
+import { setFlicker } from './scene.js';
 import { requestPick, robotStatus, robotTurret } from './robot.js';
 import { showElf, hideElf, elfShown, ELF_ON_SLEIGH } from './elf.js';
-import { SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGIONS, ROUTES, makeWave, makeIncidents, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, clockText } from './wave.js';
+import { JAM_WARN, JAM_MAX, JAM_HITS, SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGIONS, ROUTES, makeWave, makeIncidents, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, clockText } from './wave.js';
 
 /** @typedef {import('./parcels.js').Parcel} Parcel */
 /** @typedef {import('./wave.js').Spec} Spec */
@@ -24,9 +26,9 @@ import { SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGI
 /**
  * Something the player should see or hear: a toast (msg), a big banner for an incident, points
  * floating up from a spot in the 3D view (a sleigh or the elf), and an optional sound
- * @typedef {{ msg?: string, tone: 'good' | 'bad' | 'info', sound?: 'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'elf' | 'alarm',
- *   banner?: { title: string, sub: string, log: string },
- *   float?: { at: THREE.Vector3, text: string, follow?: THREE.Object3D, label?: boolean }, streakBroken?: number }} GameEvent
+ * @typedef {{ msg?: string, tone: 'good' | 'bad' | 'info', sound?: Parameters<typeof import('./sfx.js').play>[0],
+ *   banner?: { title: string, sub: string, log: string, stay?: boolean }, bannerOff?: boolean,
+ *   float?: { at: THREE.Vector3, text: string, follow?: THREE.Object3D, label?: boolean, secs?: number }, streakBroken?: number }} GameEvent
  * float.label: a short explanation that rides along with follow (a present, the elf), not points
  */
 
@@ -49,6 +51,13 @@ const g = {
     coal: 0, ponies: 0, noReads: 0, coded: 0, bestStreak: 0 },
   /** For the Sharp eyes achievement (not part of the score) @type {import('./achievements.js').CodingRecord} */
   coding: { codedWrong: 0, noReadLaps: 0 },
+  /** The tray jam going on now @type {{ phase: 'warn' | 'jammed', until: number, start: number, hits: number, c: import('./sorter.js').Carrier } | null} */
+  jam: null,
+  /** Seconds each jam took to free with snowballs, and how many the elves freed instead @type {number[]} */
+  jamsFixed: [],
+  jamsAuto: 0,
+  /** Jams knocked out during the warning, before they stopped the loop */
+  jamsPrevented: 0,
   streak: 0,
   /** @type {Incident[]} */
   incidents: [],
@@ -269,6 +278,7 @@ export function startShift(seed) {
   g.lastRecirc = sortStats().recirc;
   settings.auto = false;
   settings.robotPace = ROBOT_PACE;
+  settings.loop = 1;
   for (const key of SLEIGHS) {
     g.sleighs[key] = { mode: 'loading', back: 0, region: routeAt(key, 0).region, closing: null };
     setChuteOpen(key, true);
@@ -299,6 +309,7 @@ export function updateGame(dt) {
   }
 
   runIncidents();
+  runJam(dt);
   // One-off tips at the moment they matter
   if (g.t >= 110 && g.t - dt < 110) emit({ msg: '⏰ 21:40: Europe’s last sleigh leaves at 22:00. Presents for Europe that aren’t on board by then miss Christmas.', tone: 'bad', sound: 'blip' });
   for (const key of SLEIGHS) {
@@ -349,6 +360,57 @@ const BANNERS = {
   outage: { title: 'Scanner rebooting!', sub: 'For ' + OUTAGE_SECS + ' seconds every present passing the scanner becomes a no-read. Watch the coding desk.', log: 'WARN  scanner-1: watchdog timeout, restarting' },
   rush: { title: 'Rush hour!', sub: 'Last-minute shoppers: presents arrive twice as fast. Europe’s sleigh leaves at 22:00.', log: 'INFO  infeed: arrival rate ×2.2' },
 };
+// ---------- Tray jams ----------
+/** @param {import('./sorter.js').Carrier} c */
+const jamBanner = c => ({ title: 'Tray jam!', sub: 'An elf wedged a candy cane in tray ' + (c.i + 1) + '. The loop has stopped: free it with snowballs!',
+  log: 'ERROR carrier-' + (c.i + 1) + ': tilt motor overcurrent, loop stopped', stay: true });
+/** The jam's course: rattling, stopped, freed by the elves when nobody does; the loop slows down and speeds up @param {number} dt */
+function runJam(dt) {
+  const j = g.jam;
+  if (j && j.phase === 'warn' && g.t >= j.until) {
+    j.phase = 'jammed'; j.start = g.t; j.until = g.t + JAM_MAX;
+    jamNow(); setFlicker(true);
+    emit({ tone: 'bad', sound: 'jam', banner: jamBanner(j.c) });
+  } else if (j && j.phase === 'jammed' && g.t >= j.until) {
+    // Nobody came: the elves free it themselves, after the longest possible stop
+    g.jamsAuto++;
+    endJam(false);
+  }
+  // The loop takes about a second to stop and to get going again
+  const target = g.jam && g.jam.phase === 'jammed' ? 0 : 1;
+  settings.loop = target === 0 ? Math.max(0, settings.loop - dt / 0.8) : Math.min(1, settings.loop + dt / 1.0);
+}
+/** @param {boolean} popped freed with snowballs (or by the elves) */
+function endJam(popped) {
+  const j = g.jam;
+  if (!j) return;
+  g.jam = null;
+  freeJam(popped); setFlicker(false);
+  const at = j.c.g.position.clone().setY(1.6);
+  emit({ tone: 'good', sound: popped ? 'pop' : 'whir', bannerOff: true,
+    float: { at, text: popped ? '🔧 Fixed in ' + (g.t - j.start).toFixed(1) + ' s' : '🧝 The elves freed it', label: true } });
+  if (popped) setTimeout(() => emit({ tone: 'good', sound: 'whir' }), 250);
+}
+/**
+ * A snowball landed on the tray. While it only rattles, one is enough: the jam never happens.
+ * Once jammed it takes JAM_HITS. Returns whether it counted.
+ */
+export function hitJam() {
+  const j = g.jam;
+  if (!j || g.phase !== 'playing') return false;
+  if (j.phase === 'warn') {
+    g.jam = null; g.jamsPrevented++;
+    freeJam(true);
+    emit({ tone: 'good', sound: 'pop', float: { at: j.c.g.position.clone().setY(1.6), text: '⚡ Caught it early!', label: true } });
+    return true;
+  }
+  j.hits++;
+  knockJam(j.hits);
+  if (j.hits >= JAM_HITS) { g.jamsFixed.push(g.t - j.start); endJam(true); }
+  else emit({ tone: 'info', sound: 'clunk' });
+  return true;
+}
+
 function runIncidents() {
   while (g.nextIncident < g.incidents.length && g.incidents[g.nextIncident].t <= g.t) {
     const inc = g.incidents[g.nextIncident++];
@@ -357,6 +419,14 @@ function runIncidents() {
       emit({ tone: 'bad', sound: 'alarm', banner: BANNERS.outage });
     } else if (inc.kind === 'rush') {
       emit({ tone: 'info', sound: 'whoosh', banner: BANNERS.rush });
+    } else if (inc.kind === 'jam') {
+      // A tray in view starts to rattle; JAM_WARN seconds later it jams (runJam)
+      const c = jamTray();
+      if (c) {
+        g.jam = { phase: 'warn', until: g.t + JAM_WARN, start: 0, hits: 0, c };
+        warnJam(c);
+        emit({ tone: 'bad', sound: 'rattle', float: { at: c.g.position.clone().setY(1.4), follow: c.g, text: '⚠ Tray ' + (c.i + 1) + ' is rattling: snowball it now!', label: true, secs: JAM_WARN } });
+      }
     } else if (inc.kind === 'elf' && inc.spot) {
       g.elfPending = inc;
     }
@@ -446,6 +516,8 @@ export function gameState() {
     points: points(),
     score: { ...g.score },
     coding: { ...g.coding },
+    jam: g.jam ? { phase: g.jam.phase, hits: g.jam.hits, tray: g.jam.c.i + 1 } : null,
+    jamsFixed: g.jamsFixed.slice(), jamsAuto: g.jamsAuto, jamsPrevented: g.jamsPrevented,
     achievements: earned(g.score, g.coding),
     streak: g.streak,
     multiplier: streakMultiplier(g.streak + 1),

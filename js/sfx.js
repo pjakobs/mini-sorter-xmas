@@ -142,6 +142,27 @@ function hiss(at, len, freq, vol, q = 1, freqTo = freq) {
   src.start(t, Math.random() * 0.5);
   src.stop(t + len + 0.02);
 }
+/**
+ * A machine tone gliding from f0 to f1 (motors spinning down or up), low-passed so it hums
+ * @param {number} f0 @param {number} f1 @param {number} at @param {number} len @param {number} vol
+ */
+function sweep(f0, f1, at, len, vol) {
+  if (!ac || muted) return;
+  const t = ac.currentTime + at;
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(f1, t + len);
+  f.type = 'lowpass'; f.frequency.value = 700;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.08);
+  g.gain.setValueAtTime(vol, t + len * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(f).connect(g).connect(ac.destination);
+  o.start(t);
+  o.stop(t + len + 0.05);
+}
+
 /** Sleigh bells: a few quick shakes of high, bright jingles @param {number} at @param {number} shakes */
 function sleighBells(at, shakes) {
   for (let k = 0; k < shakes; k++) {
@@ -151,10 +172,10 @@ function sleighBells(at, shakes) {
   }
 }
 
-/** @param {'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'click' | 'elf' | 'alarm' | 'throw' | 'poof'} name */
+/** @param {'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'click' | 'elf' | 'alarm' | 'throw' | 'poof' | 'rattle' | 'jam' | 'clunk' | 'whir' | 'pop'} name */
 export function play(name) {
   if (!ac || muted) return;
-  if (name !== 'click' && name !== 'throw' && name !== 'poof') duck(name === 'fanfare' ? 1.2 : 0.8);
+  if (!['click', 'throw', 'poof', 'rattle', 'clunk'].includes(name)) duck(name === 'fanfare' ? 1.2 : 0.8);
   switch (name) {
     case 'bells': // a sleigh takes off: sleigh bells, a swoosh up and a cheerful rising C major
       sleighBells(0, 5);
@@ -191,6 +212,23 @@ export function play(name) {
       break;
     case 'click':
       note(1200, 0, 0.04, 'triangle', 0.08);
+      break;
+    case 'rattle': // a tray about to jam: a dry metal clatter
+      for (let i = 0; i < 9; i++) hiss(i * 0.075 + Math.random() * 0.02, 0.05, 1800 + Math.random() * 900, 0.09, 4);
+      break;
+    case 'jam': // the loop grinds to a halt: a clank, then the motors spin down
+      hiss(0, 0.25, 420, 0.3, 1.5, 200); note(98, 0, 0.3, 'triangle', 0.2);
+      sweep(140, 32, 0.05, 1.1, 0.09);
+      for (let i = 0; i < 3; i++) { note(784, 0.9 + i * 0.22, 0.14, 'square', 0.06); note(784, 0.9 + i * 0.22, 0.14, 'sine', 0.07); }
+      break;
+    case 'clunk': // a snowball hits the jammed tray: a dull metal knock
+      note(140, 0, 0.18, 'triangle', 0.22); hiss(0, 0.1, 900, 0.12, 2);
+      break;
+    case 'pop': // the candy cane flies out
+      hiss(0, 0.12, 1500, 0.15, 1, 4000); [1319, 1760, 2637].forEach((f, i) => note(f, 0.05 + i * 0.05, 0.2, 'sine', 0.08));
+      break;
+    case 'whir': // the loop spins back up
+      sweep(32, 150, 0.1, 1.0, 0.07); [523, 784].forEach((f, i) => note(f, 0.2 + i * 0.15, 0.25, 'sine', 0.07));
       break;
   }
 }

@@ -6,12 +6,13 @@ import { N, PITCH } from './layout.js';
 import { canvas, camera, scene, drawing } from './scene.js';
 import { elfHit, updateElf, hideElf } from './elf.js';
 import { throwSnowball, updateSnow } from './snow.js';
+import { jamHit, jamTarget, updateJam } from './jam.js';
 import { updateFx } from './fx.js';
 import { settings } from './state.js';
 import { allParcels } from './parcels.js';
 import { isWaitingToMerge, onInfeed } from './infeed.js';
-import { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, catchElf } from './game.js';
-import { REGIONS, routeAt, newSeed, noReadChance, SCORE } from './wave.js';
+import { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, catchElf, hitJam } from './game.js';
+import { REGIONS, routeAt, newSeed, noReadChance, SCORE, JAM_HITS } from './wave.js';
 import { play, unlockAudio, isMuted, setMuted, isMusicOn, setMusicOn, startMusic, stopMusic } from './sfx.js';
 import { player, setPlayer, fetchRanking, postScore } from './leaderboard.js';
 
@@ -193,6 +194,7 @@ function bindControls() {
     else if (e.key === 'ArrowRight') { e.preventDefault(); doCode('A'); }
     else if (k === 'm') { setMuted(!isMuted()); showMute(); }
     else if (k === 'e') toggleEngineer();
+    else if (k === 'r' && jamTarget()) snowballAtJam(); // a shortcut for keyboard fans; clicking the tray does the same
     else if (k === 'l') { if ($('boardCard').hidden) openBoard(); else closeBoard(); }
     else if (e.key === 'Escape' && !$('boardCard').hidden) closeBoard();
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setSpeed(settings.speed + (e.key === 'ArrowUp' ? 0.1 : -0.1)); }
@@ -365,7 +367,10 @@ function showEnd() {
   // Rows that scored nothing are dimmed; rows that cost points are red
   $('endRows').innerHTML = rows.map(([name, how, pts]) =>
     `<tr class="${pts === 0 ? 'zero' : pts < 0 ? 'cost' : ''}"><td>${name}</td><td class="num">${how}</td><td class="num">${pts > 0 ? '+' : pts < 0 ? '−' : ''}${Math.abs(pts)}</td></tr>`).join('')
-    + `<tr class="sub-row"><td colspan="3">Also: ${s.noReads} no-reads (${s.coded} coded by hand), ${s.coal} coal, ${s.ponies} ${s.ponies === 1 ? 'pony' : 'ponies'}</td></tr>`;
+    + `<tr class="sub-row"><td colspan="3">Also: ${s.noReads} no-reads (${s.coded} coded by hand), ${s.coal} coal, ${s.ponies} ${s.ponies === 1 ? 'pony' : 'ponies'}`
+    + (st.jamsFixed.length ? `, ${st.jamsFixed.length} ${st.jamsFixed.length === 1 ? 'jam' : 'jams'} fixed in ${(st.jamsFixed.reduce((a, b) => a + b, 0) / st.jamsFixed.length).toFixed(1)} s${st.jamsFixed.length > 1 ? ' on average' : ''}` : '')
+    + (st.jamsPrevented ? `, ${st.jamsPrevented} ${st.jamsPrevented === 1 ? 'jam' : 'jams'} caught early` : '')
+    + (st.jamsAuto ? `, ${st.jamsAuto} freed by the elves` : '') + '</td></tr>';
   $('endBest').textContent = before == null ? 'Your first shift.'
     : pts > before ? 'Your best was ' + before + '.' : 'Your best so far: ' + before + '.';
   $('endNewBest').hidden = !(before != null && pts > before);
@@ -567,13 +572,13 @@ let markerT = 0;
 // explains (follow) and stays a little longer
 /** @type {{ el: HTMLElement, at: THREE.Vector3, t: number, life: number, rise: number, follow: THREE.Object3D | null }[]} */
 const floats = [];
-/** @param {THREE.Vector3} at @param {string} text @param {boolean} bad @param {THREE.Object3D | null} [follow] @param {boolean} [label] */
-function addFloat(at, text, bad, follow = null, label = false) {
+/** @param {THREE.Vector3} at @param {string} text @param {boolean} bad @param {THREE.Object3D | null} [follow] @param {boolean} [label] @param {number} [secs] */
+function addFloat(at, text, bad, follow = null, label = false, secs = 0) {
   const el = document.createElement('div');
   el.className = 'float' + (bad ? ' bad' : '') + (label ? ' label' : '');
   el.textContent = text;
   $('floats').append(el);
-  floats.push({ el, at: at.clone(), t: 0, life: label ? 3 : 1.8, rise: label ? 0.6 : 1.6, follow });
+  floats.push({ el, at: at.clone(), t: 0, life: secs || (label ? 3 : 1.8), rise: label ? 0.6 : 1.6, follow });
 }
 const proj = new THREE.Vector3();
 /** @param {number} dt */
@@ -595,7 +600,7 @@ function updateFloats(dt) {
 // ---------- Incident banner ----------
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let bannerTimer;
-/** @param {{ title: string, sub: string, log: string }} b @param {boolean} bad */
+/** @param {{ title: string, sub: string, log: string, stay?: boolean }} b @param {boolean} bad */
 function showBanner(b, bad) {
   const el = $('banner');
   $('bannerTitle').textContent = b.title;
@@ -604,13 +609,16 @@ function showBanner(b, bad) {
   el.className = 'banner' + (bad ? ' bad' : '');
   el.hidden = false;
   clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => { el.hidden = true; }, 3400);
+  // A jam's banner stays until the jam is over (bannerOff)
+  if (!b.stay) bannerTimer = setTimeout(() => { el.hidden = true; }, 3400);
 }
 
 /** Everything that animates every frame on top of the simulation @param {number} dt */
 export function updateMarkers(dt) {
   updateFx(dt);
   updateElf(dt);
+  updateJam(dt);
+  updateJamTag();
   updateSnow(dt);
   updateFloats(dt);
   markerT += dt;
@@ -650,6 +658,25 @@ function hitParcel() {
   while (o && !o.userData.parcel) o = o.parent;
   return o ? o.userData.parcel : null;
 }
+/** A label over the jammed tray that counts down the snowballs it still needs */
+function updateJamTag() {
+  const tag = $('jamTag'), tray = jamTarget(), j = gameState().jam;
+  tag.hidden = !tray || !j || j.phase !== 'jammed'; // while it rattles, its own label says what to do
+  if (!tray || !j) return;
+  tag.textContent = j.hits === 0 ? '❄ ' + JAM_HITS + ' snowballs!' : '❄ ' + (JAM_HITS - j.hits) + ' more!';
+  proj.copy(tray.position).setY(3.1).project(camera); // above the beacon
+  tag.style.left = ((proj.x + 1) / 2 * innerWidth) + 'px';
+  tag.style.top = ((1 - proj.y) / 2 * innerHeight) + 'px';
+}
+
+/** Throws a snowball at the jammed tray; it counts when it lands */
+function snowballAtJam() {
+  const tray = jamTarget();
+  if (!tray) return;
+  const at = tray.position.clone().setY(1.5);
+  throwSnowball(at, new THREE.Vector3(0, 1, 0), () => { hitJam(); }, tray);
+}
+
 function bindPointer() {
   /** @type {{ x: number, y: number } | null} */
   let downAt = null;
@@ -658,6 +685,8 @@ function bindPointer() {
     if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5 || e.button !== 0) return;
     downAt = null;
     aim(e);
+    // A jammed tray: snowballs knock the candy cane loose
+    if (jamHit(ray)) { snowballAtJam(); return; }
     if (elfHit(ray)) {
       // Caught with a snowball
       const at = new THREE.Vector3(), elfObj = scene.getObjectByName('elf');
@@ -681,7 +710,7 @@ function bindPointer() {
   canvas.addEventListener('pointermove', e => {
     if (e.buttons) return;
     aim(e);
-    canvas.style.cursor = elfHit(ray) || (engineerOn() && hitParcel()) ? 'pointer' : 'crosshair';
+    canvas.style.cursor = elfHit(ray) || jamHit(ray) || (engineerOn() && hitParcel()) ? 'pointer' : 'crosshair';
   });
 }
 
@@ -694,7 +723,8 @@ export function initUI() {
   onGame(e => {
     if (e.msg) toast(e.msg, e.tone);
     if (e.banner) showBanner(e.banner, e.tone === 'bad');
-    if (e.float) addFloat(e.float.at, e.float.text, e.tone === 'bad', e.float.follow, e.float.label);
+    if (e.bannerOff) { clearTimeout(bannerTimer); $('banner').hidden = true; }
+    if (e.float) addFloat(e.float.at, e.float.text, e.tone === 'bad', e.float.follow, e.float.label, e.float.secs);
     if (e.streakBroken) { brokenStreak = e.streakBroken; brokenLeft = 1.6; refreshUI(); }
     if (e.sound) play(e.sound);
   });

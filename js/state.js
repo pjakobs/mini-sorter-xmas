@@ -6,4 +6,5 @@ export const settings = {
   auto: false, // auto-feed on
   rate: 10, // auto-feed parcels per minute
   robotPace: 1, // robot arm speed factor; the game speeds it up for the evening rush
+  loop: 1, // the loop's share of speed: 0 while a tray jam has stopped it (the infeed belt keeps running)
 };

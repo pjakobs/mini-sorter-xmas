@@ -365,3 +365,4 @@ button.linkish { border: none; background: none; padding: 0; color: var(--muted)
 #endBest { margin-top: -8px; }
 .would { margin: 0; font-weight: 600; }
 .ranking tr.ghost td { background: rgba(232, 184, 48, 0.12); border: 1px dashed var(--gold); border-left: none; border-right: none; font-style: italic; }
+.float.jam-tag { animation: pulse 0.7s ease-in-out infinite; }

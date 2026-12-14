@@ -79,6 +79,24 @@ test('after 22:00 the right-hand sleigh serves Asia & Oceania', { skip }, () => 
   assert.match(r.after22.routeA, /^Asia & Oceania · leaves 24:00$/);
 });
 
+test('a snowball while the tray only rattles stops the jam before it happens', { skip }, () => {
+  assert.ok(r.early.tBefore < 30, 'the test reaches the first jam (it starts after ' + r.early.tBefore + ' s)');
+  assert.ok(r.early.counted);
+  assert.equal(r.early.prevented, 1);
+  assert.ok(!r.early.jam, 'no jam');
+  assert.equal(r.early.loop, 1, 'the loop never stopped');
+});
+
+test('a tray jam rattles first, stops the loop, and three snowballs get it going again', { skip }, () => {
+  assert.ok(r.jam.warned, 'a warning before the jam');
+  assert.equal(r.jam.loopWhileJammed, 0, 'the loop stands still');
+  assert.ok(r.jam.banner, 'the banner stays up while it is jammed');
+  assert.deepEqual(r.jam.hitsCounted, [true, true, true]);
+  assert.equal(r.jam.loopAfter, 1, 'running at full speed again');
+  assert.equal(r.jam.fixed, 1);
+  assert.ok(!r.jam.bannerAfter, 'the banner is gone');
+});
+
 test('at midnight the end card shows the score breakdown and a line to share', { skip }, () => {
   assert.equal(r.end.endHidden, false);
   assert.equal(r.end.clock, '24:00');
