@@ -7,6 +7,14 @@ window.addEventListener('resize', resize);
 resize();
 initUI();
 
+// For screenshots and checks (npm run shot -- --at 40): ?go&t=40 plays the first 40 seconds at once,
+// with nobody at the console, before the first frame. Players never see this.
+const skipTo = Number(new URLSearchParams(location.search).get('t'));
+if (skipTo > 0) {
+  for (let i = 0; i < skipTo * 60; i++) { step(1 / 60); tickGame(1 / 60); updateMarkers(1 / 60); }
+  refreshUI();
+}
+
 let last = performance.now(), uiTimer = 0;
 /** @param {number} now */
 function frame(now) {

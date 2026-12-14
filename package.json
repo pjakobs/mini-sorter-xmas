@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "test": "tsc --noEmit && node --test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "serve": "node scripts/serve.js",
+    "balance": "node scripts/balance.js",
+    "shot": "node scripts/shot.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",

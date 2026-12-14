@@ -37,10 +37,10 @@ Points: delivered +10 (express +20 more), full sleigh +20, elf +15, wrong sleigh
 The page uses JavaScript modules, which browsers don't load from a file opened directly, so serve the folder:
 
 ```sh
-npx serve          # or: python3 -m http.server
+npm run serve      # or: npx serve, python3 -m http.server
 ```
 
-Then open the address it prints. It needs an internet connection to load Three.js from a CDN. There is no build step. Locally the leaderboard isn't there (it needs the server function on Vercel); the game says so and works without it.
+Then open http://127.0.0.1:8000 (or the address it prints). It needs an internet connection to load Three.js from a CDN. There is no build step. Locally the leaderboard isn't there (it needs the server function on Vercel); the game says so and works without it.
 
 ## Deploy
 
@@ -69,6 +69,13 @@ The browser tests share `tests/browser.js`, which serves the project and runs Ch
 
 GitHub runs `npm test` on every push and pull request (`.github/workflows/test.yml`).
 
+Two tools for changes (they use the same headless Chrome):
+
+- `npm run balance` lets the scripted players play whole shifts and prints their scores side by side (`-- --seeds 3` for three different shifts, `-- --only good,fast` for some players). Run it before and after a change to arrivals, timing or scoring.
+- `npm run shot -- --at 40` saves `screenshot.png` of the game 40 seconds into a shift (`--out`, `--size 1280x720`, `--page` for others).
+
+The game's rules and principles are in `docs/design.md`; notes for working on the code with Claude are in `CLAUDE.md`.
+
 ## Code
 
 | File | What it holds |
@@ -81,6 +88,8 @@ GitHub runs `npm test` on every push and pull request (`.github/workflows/test.y
 | `js/wave.js` | The game's rules: clock, routes and departure times, points and streaks, no-read chance, what every shift is made of (`RECIPE`), and a shift's presents and incidents from a seed (no Three.js) |
 | `js/game.js` | The shift: feeds the wave to the robot, reacts to the scanner and light grid, sleigh dispatch and cut-offs, incidents, the elf, score (`startShift`, `updateGame`, `dispatch`, `code`, `catchElf`, `gameState`, `onGame`) |
 | `js/elf.js` | The elf: model, placing it on a present, sleigh or the robot, waving, hit test |
+| `js/jam.js` | Tray jams as you see them: the candy cane, the orange glow, the beacon, hit test |
+| `js/achievements.js` | The five achievements and what earns them |
 | `js/fx.js` | Sparkle bursts (sleighs taking off, the elf, snowball splats), one reused particle pool |
 | `js/snow.js` | Snowballs: click anywhere to throw one; it splats and leaves a patch that melts |
 | `js/parcels.js` | Presents, coal and pony crates: size, weight, label and mesh; the parcel list |
@@ -96,6 +105,8 @@ GitHub runs `npm test` on every push and pull request (`.github/workflows/test.y
 | `api/scores.js` | Server function `/api/scores` on Vercel: GET the ranking, POST a score (Vercel Blob) |
 | `api/_board.js` | The leaderboard's logic: checking a score against what a shift is made of, the ranking, file names |
 | `tests/` | `npm test` (not deployed; see `.vercelignore`) |
+| `scripts/` | `npm run serve`, `balance` and `shot` (not deployed) |
+| `docs/design.md` | The game's principles and rules |
 
 Each module keeps its own data private and offers a few functions instead; the main ones are named above.
 Only `settings` is shared directly. Parcel objects are passed between modules as plain records.

@@ -2,3 +2,7 @@ tests
 node_modules
 tsconfig.json
 .github
+scripts
+docs
+CLAUDE.md
+screenshot.png

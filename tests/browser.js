@@ -30,8 +30,14 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 let server;
 let base = '', profile = '', runs = 0;
 
-export async function startServer() {
-  if (skip) return;
+/** Serves the project on a free port, for the browser tests (without Chrome it does nothing) */
+export const startServer = () => serve(0, false);
+/** Serves the project on a fixed port, Chrome or not (npm run serve) @param {number} port */
+export const serveOn = port => serve(port, true);
+
+/** @param {number} port @param {boolean} always */
+async function serve(port, always) {
+  if (skip && !always) return;
   server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
     try {
@@ -43,12 +49,15 @@ export async function startServer() {
     }
   });
   const s = server;
-  await new Promise(r => s.listen(0, '127.0.0.1', () => r(undefined)));
+  await new Promise(r => s.listen(port, '127.0.0.1', () => r(undefined)));
   const addr = s.address();
   if (!addr || typeof addr === 'string') throw new Error('Test server has no port');
   base = `http://127.0.0.1:${addr.port}`;
   profile = await mkdtemp(join(tmpdir(), 'mini-sorter-chrome-'));
 }
+
+/** The address startServer serves on */
+export const baseUrl = () => base;
 
 export async function stopServer() {
   server?.close();
@@ -81,6 +90,29 @@ export function runPage(path) {
       const data = JSON.parse(text);
       if (!data.ok) return reject(new Error(`${path} threw:\n${data.error}`));
       resolve(data.result);
+    });
+  });
+}
+
+/**
+ * Opens path in headless Chrome, lets it run for ms of (virtual) time and saves a PNG screenshot
+ * @param {string} path e.g. 'index.html?go&seed=20261224'
+ * @param {string} out where to save the PNG
+ * @param {number} [ms]
+ * @param {[number, number]} [size] window width and height
+ * @returns {Promise<void>}
+ */
+export function screenshot(path, out, ms = 8000, size = [1440, 900]) {
+  const dir = `${profile}-${++runs}`;
+  const args = [
+    '--headless=new', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check',
+    '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--hide-scrollbars', `--window-size=${size[0]},${size[1]}`,
+    `--virtual-time-budget=${ms}`, `--screenshot=${out}`, `${base}/${path}`,
+  ];
+  return new Promise((resolve, reject) => {
+    execFile(/** @type {string} */ (CHROME), args, { timeout: 120_000 }, async err => {
+      await rm(dir, { recursive: true, force: true });
+      if (err) reject(err); else resolve();
     });
   });
 }

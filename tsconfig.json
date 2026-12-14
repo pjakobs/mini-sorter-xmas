@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "moduleDetection": "force"
   },
-  "include": ["js", "api", "tests"]
+  "include": ["js", "api", "tests", "scripts"]
 }

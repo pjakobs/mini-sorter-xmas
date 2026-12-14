@@ -29,7 +29,8 @@ try {
   const { allParcels } = await import('../js/parcels.js');
   const { makeWave } = await import('../js/wave.js');
 
-  const SEED = 20261224;
+  // The tests use one fixed shift; the balance tool (scripts/balance.js) passes others
+  const SEED = Number(new URLSearchParams(location.search).get('seed')) || 20261224;
   /** @type {string[]} */
   const events = [];
   onGame(e => { if (e.msg) events.push(e.msg); if (e.banner) events.push(e.banner.title); });
