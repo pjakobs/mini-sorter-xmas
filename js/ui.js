@@ -514,7 +514,13 @@ export function initUI() {
     if (e.sound) play(e.sound);
   });
   refreshUI();
-  if (params.has('go')) begin();
+  if (params.has('go')) {
+    // Play again: start at once, and take ?go out of the address so a refresh shows the start card
+    const u = new URL(location.href);
+    u.searchParams.delete('go');
+    history.replaceState(null, '', u.toString());
+    begin();
+  }
 }
 
 /** One frame of the game for the animation loop: rules, then the panels when due @param {number} dt */
