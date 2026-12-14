@@ -142,28 +142,62 @@ function hiss(at, len, freq, vol, q = 1, freqTo = freq) {
   src.start(t, Math.random() * 0.5);
   src.stop(t + len + 0.02);
 }
-/** Sleigh bells: a few quick shakes of high, bright jingles @param {number} at @param {number} shakes */
-function sleighBells(at, shakes) {
-  for (let k = 0; k < shakes; k++) {
-    const t = at + k * 0.085 + Math.random() * 0.015;
-    hiss(t, 0.14, 7500 + Math.random() * 1500, 0.22, 6);
-    hiss(t + 0.01, 0.1, 5200 + Math.random() * 800, 0.12, 8);
+/**
+ * One small jingle bell: a metal sphere rings at a few inharmonic partials (that slightly
+ * clashing shimmer is what makes it a bell), decaying fast, the highest partials fastest
+ * @param {number} t start (s, audio clock)
+ * @param {number} f
+ * @param {number} vol
+ */
+function tinkle(t, f, vol) {
+  if (!ac) return;
+  const out = ac.createGain();
+  out.gain.value = vol;
+  out.connect(ac.destination);
+  for (const [mul, amp, decay] of [[1, 1, 0.32], [2.32, 0.55, 0.2], [4.25, 0.3, 0.12], [6.8, 0.15, 0.07]]) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = f * mul;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(amp, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(g).connect(out);
+    o.start(t); o.stop(t + decay + 0.02);
+  }
+}
+/**
+ * Sleigh bells: "tsjing, tsjing, tsjing". Each shake is a handful of small bells at slightly
+ * different pitches, struck within a few milliseconds of each other, with the "tsj" of their
+ * pellets as a short bright noise; the shakes follow the reindeer's gallop.
+ * @param {number} at delay (s)
+ * @param {number} shakes
+ * @param {number} [vol]
+ * @param {number} [gap] seconds between shakes
+ */
+function sleighBells(at, shakes, vol = 1, gap = 0.24) {
+  if (!ac) return;
+  let t = ac.currentTime + at;
+  for (let k = 0; k < shakes; k++, t += gap * (k % 2 ? 1.15 : 0.85)) { // long-short, like a gallop
+    const accent = k % 2 === 0 ? 1 : 0.7;
+    hiss(t - ac.currentTime, 0.05, 9000, 0.12 * vol * accent, 2);
+    for (let b = 0; b < 6; b++) {
+      tinkle(t + Math.random() * 0.03, 2600 + Math.random() * 1600, 0.035 * vol * accent);
+    }
   }
 }
 
-/** @param {'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'click' | 'elf' | 'alarm' | 'throw' | 'poof'} name */
+/** @param {'bells' | 'buzz' | 'blip' | 'whoosh' | 'fanfare' | 'click' | 'elf' | 'alarm' | 'throw' | 'poof' | 'jingle'} name */
 export function play(name) {
   if (!ac || muted) return;
-  if (name !== 'click' && name !== 'throw' && name !== 'poof') duck(name === 'fanfare' ? 1.2 : 0.8);
+  if (name !== 'click' && name !== 'throw' && name !== 'poof' && name !== 'jingle') duck(name === 'fanfare' ? 1.2 : 0.8);
   switch (name) {
     case 'bells': // a sleigh takes off: sleigh bells, a swoosh up and a cheerful rising C major
-      sleighBells(0, 5);
-      hiss(0.05, 0.7, 500, 0.08, 0.8, 3000);
-      [1047, 1319, 1568, 2093].forEach((f, i) => note(f, 0.12 + i * 0.075, 0.45, 'sine', 0.1));
+      sleighBells(0, 4);
+      hiss(0.3, 0.7, 500, 0.07, 0.8, 3000);
+      [1047, 1319, 1568, 2093].forEach((f, i) => note(f, 0.15 + i * 0.075, 0.45, 'sine', 0.08));
       break;
     case 'fanfare': // full sleigh or end of shift: bells, then a longer major arpeggio that lands on a chord
-      sleighBells(0, 7);
-      hiss(0.05, 0.8, 500, 0.08, 0.8, 3500);
+      sleighBells(0, 6);
+      hiss(0.3, 0.8, 500, 0.07, 0.8, 3500);
       [784, 988, 1175, 1568].forEach((f, i) => note(f, 0.1 + i * 0.09, 0.9, 'triangle', 0.11));
       [1568, 1976, 2349].forEach(f => note(f, 0.5, 0.9, 'sine', 0.05));
       break;
@@ -172,6 +206,9 @@ export function play(name) {
       break;
     case 'alarm': // equipment warning (the scanner reboots): three short beeps, like a machine alarm
       for (let i = 0; i < 3; i++) { note(1046, i * 0.2, 0.12, 'square', 0.07); note(1046, i * 0.2, 0.12, 'sine', 0.08); }
+      break;
+    case 'jingle': // a sleigh lands again: a few soft shakes as the team settles
+      sleighBells(0, 3, 0.6, 0.3);
       break;
     case 'throw': // a snowball leaves the hand: a quick airy swish
       hiss(0, 0.22, 900, 0.07, 0.7, 2600);
