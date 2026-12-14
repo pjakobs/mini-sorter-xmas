@@ -15,7 +15,6 @@ test('the page opens on the start card with the clock at 18:00 and both sleighs 
   assert.deepEqual(r.errors, []);
   assert.equal(r.start.startHidden, false);
   assert.equal(r.start.endHidden, true);
-  assert.equal(r.start.day, '24 Dec');
   assert.equal(r.start.clock, '18:00');
   assert.equal(r.start.pillA, 'Loading');
   assert.equal(r.start.routeA, 'Europe · leaves 22:00');
@@ -63,7 +62,7 @@ test('at midnight the end card shows the score breakdown and a line to share', {
   assert.equal(r.end.clock, '24:00');
   assert.equal(r.end.points, r.end.score);
   assert.equal(r.end.rows, 9, 'eight score lines and a note');
-  assert.match(r.end.share, new RegExp('^🎄 North Pole Sort Centre · 24 Dec · ' + r.end.points + ' pts\n'));
-  assert.equal(r.end.best, 'First shift today.');
+  assert.match(r.end.share, new RegExp('^🎄 North Pole Sort Centre · ' + r.end.points + ' pts\n'));
+  assert.equal(r.end.best, 'Your first shift.');
   assert.equal(r.end.pillA, 'Gone');
 });

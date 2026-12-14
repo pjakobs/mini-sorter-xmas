@@ -1,7 +1,7 @@
 // Unit tests for the game's rules. wave.js has no Three.js or DOM, so these run straight in Node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWave, makeIncidents, clockText, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, daySeed, prng, SHIFT_SECS, LAST_ARRIVAL, LEAD_SECS, EU_LEAD_SECS, REGIONS } from '../js/wave.js';
+import { makeWave, makeIncidents, clockText, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, newSeed, prng, RECIPE, ARRIVALS, RUSH, SHIFT_SECS, LAST_ARRIVAL, LEAD_SECS, EU_LEAD_SECS, REGIONS } from '../js/wave.js';
 
 test('the clock runs from 18:00 to midnight in a three-minute shift', () => {
   assert.equal(clockText(0), '18:00');
@@ -11,32 +11,46 @@ test('the clock runs from 18:00 to midnight in a three-minute shift', () => {
   assert.equal(clockText(SHIFT_SECS + 5), '24:00');
 });
 
-test('the same seed gives everyone the same wave, and another day a different one', () => {
-  assert.deepEqual(makeWave(20261224), makeWave(20261224));
-  assert.notDeepEqual(makeWave(20261224), makeWave(20261225));
+const SEEDS = [1, 2, 3, 99, 24, 123456789, newSeed(), newSeed()];
+
+test('the same seed gives the same shift, another seed the presents in a different order', () => {
+  assert.deepEqual(makeWave(24), makeWave(24));
+  assert.notDeepEqual(makeWave(1).map(p => p.region + p.kind), makeWave(2).map(p => p.region + p.kind));
   const a = prng(1), b = prng(1);
   for (let i = 0; i < 5; i++) assert.equal(a(), b());
 });
 
-test('daySeed is the date as a number', () => {
-  assert.equal(daySeed(new Date(2026, 11, 14)), 20261214);
+test('every shift has exactly the same ingredients, so the best possible score is the same', () => {
+  /** @param {import('../js/wave.js').Spec[]} w @param {(p: import('../js/wave.js').Spec) => boolean} f */
+  const count = (w, f) => w.filter(f).length;
+  for (const seed of SEEDS) {
+    const w = makeWave(seed);
+    assert.deepEqual(w.map(p => p.t), [...ARRIVALS], `seed ${seed}: same arrival times`);
+    const presents = (/** @type {string} */ r) => count(w, p => p.kind === 'present' && p.region === r);
+    assert.deepEqual([presents('EU'), presents('AM'), presents('AS')], [RECIPE.EU, RECIPE.AM, RECIPE.AS], `seed ${seed}: presents per region`);
+    assert.equal(count(w, p => p.express), RECIPE.express);
+    assert.equal(count(w, p => p.kind === 'coal'), RECIPE.coal);
+    assert.equal(count(w, p => p.kind === 'pony'), RECIPE.ponies);
+    for (const speed of [0.6, 1.8, 2.4, 3.3, 4.5]) {
+      assert.equal(count(w, p => p.kind === 'present' && p.quality < noReadChance(speed)), count(makeWave(1), p => p.kind === 'present' && p.quality < noReadChance(speed)),
+        `seed ${seed}: as many no-reads at ${speed} m/s`);
+    }
+  }
 });
 
-test('the wave builds up, arrives in order and stops in time for the last sleighs', () => {
-  for (const seed of [1, 20261214, 20261224, 99]) {
-    const w = makeWave(seed);
-    assert.ok(w.length >= 50 && w.length <= 85, `seed ${seed}: ${w.length} presents`);
-    for (let i = 1; i < w.length; i++) assert.ok(w[i].t > w[i - 1].t);
-    assert.ok(w[w.length - 1].t < LAST_ARRIVAL);
-    const firstMin = w.filter(p => p.t < 60).length, lastMin = w.filter(p => p.t >= 100 && p.t < 160).length;
-    assert.ok(lastMin > firstMin, 'busier late than early');
-    for (const p of w) {
+test('the presents build up, arrive in order and in time for their sleighs', () => {
+  assert.ok(ARRIVALS.length >= 60 && ARRIVALS.length <= 85, `${ARRIVALS.length} arrivals`);
+  for (let i = 1; i < ARRIVALS.length; i++) assert.ok(ARRIVALS[i] > ARRIVALS[i - 1]);
+  assert.ok(ARRIVALS[ARRIVALS.length - 1] < LAST_ARRIVAL);
+  assert.ok(ARRIVALS.filter(t => t >= 100 && t < 160).length > ARRIVALS.filter(t => t < 60).length, 'busier late than early');
+  for (const seed of SEEDS) {
+    for (const p of makeWave(seed)) {
       const leg = sleighFor(p.region);
       const lead = p.region === 'EU' ? EU_LEAD_SECS : LEAD_SECS;
       assert.ok(p.t >= leg.from && p.t < leg.until - lead + 1e-9, `${p.region} present at ${p.t} can make its sleigh`);
       assert.ok(REGIONS[p.region].cities.some(([c]) => c === p.city));
+      assert.ok(!p.express || (p.kind === 'present' && p.t > 20), 'express only for presents, not in the first 20 s');
     }
-    assert.ok(w.some(p => p.kind === 'coal') || seed === 99, 'some coal');
   }
 });
 
@@ -76,12 +90,12 @@ test('the streak doubles points from the 5th right present in a row and triples 
   assert.equal(sleighPoints([pr('EU'), pr('AM'), pr('EU')], 'EU', 9, 10).streak, 1);
 });
 
-test('incidents: the same for everyone on a day, in order, never overlapping, none in the first 30 s', () => {
-  assert.deepEqual(makeIncidents(20261224), makeIncidents(20261224));
-  for (const seed of [1, 20261214, 20261224, 777]) {
+test('incidents: the same kinds in the same windows every shift, in order, never overlapping', () => {
+  for (const seed of SEEDS) {
     const inc = makeIncidents(seed);
-    assert.deepEqual(inc.map(i => i.kind).sort(), ['elf', 'elf', 'elf', 'outage', 'outage', 'outage', 'rush']);
+    assert.deepEqual(inc.map(i => i.kind), ['elf', 'outage', 'rush', 'elf', 'outage', 'outage', 'elf']);
     assert.deepEqual(inc.filter(i => i.kind === 'elf').map(i => i.spot), ['present', 'present', 'present'], 'the elf rides presents');
+    assert.deepEqual(inc.find(i => i.kind === 'rush'), { ...RUSH }, 'the rush is always at the same moment');
     assert.ok(inc[0].t >= 30);
     for (let i = 1; i < inc.length; i++) assert.ok(inc[i].t >= inc[i - 1].t + inc[i - 1].len, `seed ${seed}: incident ${i} overlaps`);
     assert.ok(inc[inc.length - 1].t + inc[inc.length - 1].len < SHIFT_SECS);
@@ -91,12 +105,8 @@ test('incidents: the same for everyone on a day, in order, never overlapping, no
   }
 });
 
-test('the rush brings more presents in its window, and some presents are express', () => {
-  const seed = 20261224, w = makeWave(seed), rush = makeIncidents(seed).find(i => i.kind === 'rush');
-  assert.ok(rush);
-  const inRush = w.filter(p => p.t >= rush.t && p.t < rush.t + rush.len).length / rush.len;
-  const before = w.filter(p => p.t >= rush.t - 20 && p.t < rush.t).length / 20;
+test('the rush brings more presents in its window', () => {
+  const inRush = ARRIVALS.filter(t => t >= RUSH.t && t < RUSH.t + RUSH.len).length / RUSH.len;
+  const before = ARRIVALS.filter(t => t >= RUSH.t - 20 && t < RUSH.t).length / 20;
   assert.ok(inRush > 1.5 * before, `rush ${inRush.toFixed(2)}/s vs ${before.toFixed(2)}/s before`);
-  assert.ok(w.some(p => p.express));
-  assert.ok(w.every(p => !p.express || p.kind === 'present'));
 });

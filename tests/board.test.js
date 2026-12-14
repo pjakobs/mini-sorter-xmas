@@ -2,12 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validate, rank, handlers, entryPath, parsePath, cleanName } from '../api/_board.js';
-import { makeWave, SCORE } from '../js/wave.js';
+import { RECIPE, SCORE } from '../js/wave.js';
 
-const DAY = 20261224;
 const NOW = new Date(Date.UTC(2026, 11, 24, 10, 0));
-const wave = makeWave(DAY);
-const presents = wave.filter(p => p.kind === 'present').length;
+const presents = RECIPE.presents;
 
 /** A plausible breakdown for the day, and its points @param {Partial<Record<string, number>>} [over] */
 function shift(over = {}) {
@@ -15,7 +13,7 @@ function shift(over = {}) {
     elves: 2, elvesSeen: 3, coal: 1, ponies: 1, noReads: 20, coded: 19, bestStreak: 15, ...over };
   const points = score.delivered * SCORE.delivered + score.express * SCORE.express + score.streakBonus + score.fullSleighs * SCORE.fullSleigh
     + score.elves * SCORE.elf + score.wrong * SCORE.wrong + score.laps * SCORE.lap + score.missed * SCORE.missed;
-  return { day: DAY, points, score };
+  return { points, score };
 }
 /** @param {string} playerId @param {string} name @param {string} team @param {Partial<Record<string, number>>} [over] */
 const body = (playerId, name, team, over) => ({ ...shift(over), playerId, name });
@@ -32,7 +30,7 @@ function memoryStore() {
   };
 }
 
-test('a plausible score for today is accepted', () => {
+test('a plausible score is accepted', () => {
   const v = validate(body('abcdefgh12', 'Peter', 'Loop'), NOW);
   assert.ok(v.ok, JSON.stringify(v));
 });
@@ -44,7 +42,6 @@ test('scores that do not fit the day are refused', () => {
   assert.match(err(body('abcdefgh12', 'P', '', { delivered: presents + 5 })), /doesn’t fit/);
   assert.match(err(body('abcdefgh12', 'P', '', { elves: 4, elvesSeen: 4 })), /doesn’t fit/);
   assert.match(err(body('abcdefgh12', 'P', '', { streakBonus: 100000 })), /Bad value|doesn’t fit/);
-  assert.match(err({ ...body('abcdefgh12', 'P', ''), day: 20261201 }), /not today/);
   assert.match(err(body('abcdefgh12', '   ', '')), /name/);
   assert.match(err(body('NOT-VALID', 'P', '')), /player id/);
   assert.match(err(body('abcdefgh12', 'P', '', { laps: -1 })), /Bad value/);
@@ -53,8 +50,8 @@ test('scores that do not fit the day are refused', () => {
 test('names are cleaned, and survive the trip through a file name, emoji and all', () => {
   assert.equal(cleanName('  Jürgen   <b>the</b> 🎅 Elf of the Year 2026 '), 'Jürgen bthe/b 🎅 Elf');
   const e = { playerId: 'abcdefgh12', name: 'Jürgen 🎅', points: -42, at: 1797248931013 };
-  assert.deepEqual(parsePath(entryPath(DAY, e)), e);
-  assert.equal(parsePath('scores/20261224/../../etc.json'), null);
+  assert.deepEqual(parsePath(entryPath(e)), e);
+  assert.equal(parsePath('scores/all/../../etc.json'), null);
 });
 
 test('the ranking takes each player’s best, and earlier wins a tie', () => {
@@ -95,8 +92,7 @@ test('POST saves a score and answers with the ranking; GET reads it back', async
   const bad = await post({ ...body('abcdefgh12', 'Peter', 'Loop'), points: 5 });
   assert.equal(bad.status, 422);
   assert.equal(store.files.size, 2, 'a refused score is not saved');
-  const g = await (await GET(new Request(`http://x/api/scores?day=${DAY}&me=abcdefgh12`))).json();
+  const g = await (await GET(new Request('http://x/api/scores?me=abcdefgh12'))).json();
   assert.deepEqual(g.top.map((/** @type {{ name: string }} */ x) => x.name), ['Sanne', 'Peter']);
   assert.equal(g.me.rank, 2);
-  assert.equal((await GET(new Request('http://x/api/scores?day=oops'))).status, 400);
 });

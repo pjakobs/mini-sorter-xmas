@@ -1,5 +1,5 @@
-// The browser side of the daily leaderboard: who you are (a random id, plus the name you
-// entered, kept in this browser), posting a score and fetching the day's ranking from
+// The browser side of the leaderboard: who you are (a random id, plus the name you
+// entered, kept in this browser), posting a score and fetching the ranking from
 // /api/scores. Everything fails softly: without the server (e.g. a local `npx serve`) the game
 // simply shows that the leaderboard isn't available.
 
@@ -39,23 +39,22 @@ async function read(r) {
   return /** @type {Ranking} */ (data);
 }
 
-/** The day's ranking @param {number} day @returns {Promise<Ranking>} */
-export async function fetchRanking(day) {
-  return read(await fetch(`/api/scores?day=${day}&me=${player().id}`));
+/** The ranking @returns {Promise<Ranking>} */
+export async function fetchRanking() {
+  return read(await fetch(`/api/scores?me=${player().id}`));
 }
 
 /**
- * Posts a finished shift's score and returns the day's ranking with it in
- * @param {number} day
+ * Posts a finished shift's score and returns the ranking with it in
  * @param {number} points
  * @param {Record<string, number>} score
  * @returns {Promise<Ranking>}
  */
-export async function postScore(day, points, score) {
+export async function postScore(points, score) {
   const p = player();
   return read(await fetch('/api/scores', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ day, points, score, playerId: p.id, name: p.name }),
+    body: JSON.stringify({ points, score, playerId: p.id, name: p.name }),
   }));
 }

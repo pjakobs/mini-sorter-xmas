@@ -30,9 +30,9 @@
 <aside class="panel game">
   <header>
     <div class="row">
-      <p class="eyebrow">Christmas Eve · <span id="shiftDay">—</span></p>
+      <p class="eyebrow">Christmas Eve</p>
       <span class="icons">
-        <button class="icon" id="boardBtn" aria-label="Today’s leaderboard" title="Today’s leaderboard (L)">🏆</button>
+        <button class="icon" id="boardBtn" aria-label="Leaderboard" title="Leaderboard (L)">🏆</button>
         <button class="icon off" id="engineer" aria-label="Engineer view off" title="Engineer view: scale, scanner and light grid readings (E)">🔧</button>
         <button class="icon" id="music" aria-label="Music on" title="Background music on/off">🎵</button>
         <button class="icon" id="mute" aria-label="Sound on" title="All sound on/off (M)">🔔</button>
@@ -157,7 +157,7 @@
 
 <div class="overlay" id="startCard">
   <div class="card">
-    <p class="eyebrow">Christmas Eve · <span id="startDay">—</span></p>
+    <p class="eyebrow">Christmas Eve · the night shift</p>
     <h1>North Pole Sort Centre</h1>
     <p class="lead">18:00, Christmas Eve. Get the presents onto the right sleigh before midnight. A shift takes 3 minutes.</p>
     <div class="keys">
@@ -170,14 +170,14 @@
     <button class="primary" id="startBtn">Start shift</button>
     <p class="sub" id="startBest"></p>
     <p class="sub leader" id="startLeader" hidden></p>
-    <button class="linkish" id="startBoard">See today’s leaderboard</button>
+    <button class="linkish" id="startBoard">See the leaderboard</button>
   </div>
 </div>
 
 <div class="overlay" id="boardCard" hidden>
   <div class="card">
-    <p class="eyebrow">Christmas Eve · <span id="boardDay">—</span></p>
-    <h1>Today’s leaderboard</h1>
+    <p class="eyebrow">North Pole Sort Centre</p>
+    <h1>Leaderboard</h1>
     <p class="sub" id="boardCardMsg">Loading…</p>
     <table class="ranking"><tbody id="boardCardRows"></tbody></table>
     <button class="primary" id="boardClose">Close</button>
@@ -188,16 +188,16 @@
   <div class="card wide">
     <div class="end-cols">
       <div class="end-score">
-        <p class="eyebrow">Shift over · <span id="endDay">—</span></p>
+        <p class="eyebrow">Shift over</p>
         <h1><span id="endPoints">0</span> points</h1>
         <p class="lead" id="endVerdict"></p>
         <table class="breakdown"><tbody id="endRows"></tbody></table>
         <p class="sub" id="endBest"></p>
       </div>
       <section class="board" id="board">
-        <h2>Today’s leaderboard</h2>
+        <h2>Leaderboard</h2>
         <form id="boardForm" hidden>
-          <p class="sub">Put your score on today’s board. Your name is remembered in this browser.</p>
+          <p class="sub">Put your score on the leaderboard. Your name is remembered in this browser.</p>
           <input id="boardName" maxlength="20" placeholder="Your name" autocomplete="nickname" required>
           <button class="primary" type="submit">Post my score</button>
         </form>

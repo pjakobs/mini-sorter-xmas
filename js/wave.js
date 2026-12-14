@@ -123,20 +123,23 @@ export function prng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-/** Today's shift number, the same for everyone that day: 20261214 for 14 Dec 2026 @param {Date} d */
-export const daySeed = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+/** A fresh seed for a new shift @returns {number} */
+export const newSeed = () => (Math.floor(Math.random() * 0x7fffffff) + 1);
 
 /**
- * Something that happens during the shift. Each kind appears at seeded times, so everyone gets
- * the same ones at the same moment; they never overlap and none comes in the first 30 seconds.
+ * Something that happens during the shift. Every shift has the same ones in the same time windows;
+ * only the exact moments vary. They never overlap and none comes in the first 30 seconds.
  * outage: the scanner reboots and every label is a no-read · rush: last-minute shoppers, presents
  * arrive more than twice as fast · elf: an elf hides somewhere for ELF_SECS (spot says where)
  * @typedef {{ kind: 'outage' | 'rush' | 'elf', t: number, len: number, spot?: 'present' | 'sleigh' | 'robot' }} Incident
  */
 
+/** The rush is always at the same moment, because it decides when presents arrive (see makeWave) */
+export const RUSH = Object.freeze({ kind: /** @type {const} */ ('rush'), t: 76, len: 14 });
+
 /**
- * The shift's incidents in time order: three scanner outages (early, just before Europe's last
- * sleigh, and later, while presents still arrive), a rush and three elves riding presents
+ * A shift's incidents in time order: three scanner outages (early, just before Europe's last
+ * sleigh, and later, while presents still arrive), the rush and three elves riding presents
  * @param {number} seed
  * @returns {Incident[]}
  */
@@ -150,7 +153,7 @@ export function makeIncidents(seed) {
   return [
     { kind: 'elf', t: at(32, 42), len: ELF_SECS, spot: spots[0] },
     { kind: 'outage', t: at(52, 60), len: OUTAGE_SECS },
-    { kind: 'rush', t: at(74, 80), len: 14 },
+    { ...RUSH },
     { kind: 'elf', t: at(96, 104), len: ELF_SECS, spot: spots[1] },
     { kind: 'outage', t: at(114, 120), len: OUTAGE_SECS },
     { kind: 'outage', t: at(134, 140), len: OUTAGE_SECS }, // ends before the last presents arrive
@@ -160,36 +163,65 @@ export function makeIncidents(seed) {
 
 /**
  * One present in the wave. quality decides the label read: it is a no-read when
- * quality < noReadChance(speed), so a faster sorter gives more no-reads, the same ones for everyone.
+ * quality < noReadChance(speed). The qualities are spread evenly over the shift's presents, so at a
+ * given speed every shift has the same number of no-reads; which presents they are varies.
  * @typedef {{ n: number, t: number, kind: Kind, region: Region, city: string, country: string, quality: number, express: boolean }} Spec
  */
 
+/** When presents arrive: the same in every shift, building up over the evening, with the rush */
+export const ARRIVALS = Object.freeze((() => {
+  /** @type {number[]} */
+  const times = [];
+  for (let t = 1.5; t < LAST_ARRIVAL; t += 60 / arrivalRate(t, RUSH)) times.push(Math.round(t * 100) / 100);
+  return times;
+})());
+
+/** What every shift is made of; only the order and the details differ */
+export const RECIPE = Object.freeze((() => {
+  const euLast = sleighFor('EU').until - EU_LEAD_SECS, asFirst = sleighFor('AS').from;
+  const early = ARRIVALS.filter(t => t < euLast).length, late = ARRIVALS.filter(t => t >= asFirst).length;
+  const coal = 4, ponies = 2;
+  const EU = Math.floor(early / 2), AS = Math.floor(late / 2);
+  const AM = ARRIVALS.length - EU - AS - coal - ponies;
+  return { arrivals: ARRIVALS.length, EU, AS, AM, presents: EU + AS + AM, coal, ponies, express: 8 };
+})());
+
 /**
- * The shift's presents in arrival order. Europe stops arriving in time for its last sleigh;
- * Asia & Oceania starts when sleigh A switches to it.
+ * A shift: the presents in arrival order. Every shift has the same arrival times and the same
+ * ingredients (RECIPE: presents per region, express, coal, ponies, and as many no-reads at any
+ * speed), so the best possible score is the same for everyone; which present comes when, its city,
+ * and which ones are express or unreadable come from the seed. Europe's presents only arrive in time
+ * for its last sleigh, Asia & Oceania's only after sleigh A switches to it.
  * @param {number} seed
  * @returns {Spec[]}
  */
 export function makeWave(seed) {
   const r = prng(seed);
-  const rush = makeIncidents(seed).find(i => i.kind === 'rush') || null;
-  /** @type {Spec[]} */
-  const wave = [];
+  /** @template T @param {T[]} a @returns {T[]} */
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const euLast = sleighFor('EU').until - EU_LEAD_SECS, asFirst = sleighFor('AS').from;
-  let t = 1.5;
-  while (t < LAST_ARRIVAL) {
-    const k = r();
-    /** @type {Kind} */
-    const kind = k < 0.07 ? 'coal' : k < 0.1 ? 'pony' : 'present';
-    /** @type {Region} */
-    const region = r() < 0.5 ? 'AM' : t < euLast ? 'EU' : t >= asFirst ? 'AS' : 'AM';
-    const cities = REGIONS[region].cities;
+  const idx = ARRIVALS.map((_, i) => i);
+  const early = idx.filter(i => ARRIVALS[i] < euLast), late = idx.filter(i => ARRIVALS[i] >= asFirst);
+  /** @type {Region[]} */
+  const region = ARRIVALS.map(() => 'AM');
+  for (const i of shuffle(early.slice()).slice(0, RECIPE.EU)) region[i] = 'EU';
+  for (const i of shuffle(late.slice()).slice(0, RECIPE.AS)) region[i] = 'AS';
+  /** @type {Kind[]} */
+  const kind = ARRIVALS.map(() => 'present');
+  // Coal and ponies take places that would have been Americas presents, so the region counts stay fixed
+  const am = shuffle(idx.filter(i => region[i] === 'AM'));
+  am.slice(0, RECIPE.coal).forEach(i => { kind[i] = 'coal'; });
+  am.slice(RECIPE.coal, RECIPE.coal + RECIPE.ponies).forEach(i => { kind[i] = 'pony'; });
+  const presents = idx.filter(i => kind[i] === 'present');
+  const express = new Set(shuffle(presents.filter(i => ARRIVALS[i] > 20)).slice(0, RECIPE.express));
+  const qualities = shuffle(presents.map((_, k) => (k + 0.5) / presents.length));
+  /** @type {Map<number, number>} */
+  const quality = new Map(presents.map((i, k) => [i, qualities[k]]));
+  return ARRIVALS.map((t, i) => {
+    const cities = REGIONS[region[i]].cities;
     const [city, country] = cities[Math.floor(r() * cities.length)];
-    const quality = r(), express = kind === 'present' && t > 20 && r() < 0.12;
-    wave.push({ n: wave.length + 1, t: Math.round(t * 100) / 100, kind, region, city, country, quality, express });
-    t += (60 / arrivalRate(t, rush)) * (0.6 + 0.8 * r());
-  }
-  return wave;
+    return { n: i + 1, t, kind: kind[i], region: region[i], city, country, quality: quality.get(i) ?? r(), express: express.has(i) };
+  });
 }
 
 /**

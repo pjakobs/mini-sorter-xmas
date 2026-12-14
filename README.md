@@ -19,9 +19,9 @@ The start card only shows the goal and the keys; the game explains everything el
 
 Points: delivered +10 (express +20 more), full sleigh +20, elf +15, wrong sleigh −20, missed −10, each lap −1, and the streak multiplier on top.
 
-Everyone gets the same presents, incidents and elves on the same day (all seeded with the date), so scores can be compared.
+**Every shift is different, but just as hard.** Each shift has exactly the same ingredients: the same arrival times (including the rush), the same number of presents per region, express presents, coal and ponies, the same number of no-reads at any speed, and the same incidents in the same time windows. What differs each time you press Start is the order: which present comes when, its city, which ones are express or unreadable, and the exact moments of the reboots and elves. So a shift can't be learned by heart, but the best possible score is the same for everyone.
 
-**Daily leaderboard.** At the end of a shift you put your score on today's board with a name (remembered in the browser; asked once). The end card shows today's top 10 and where you stand; the start card shows today's leader. You can open the leaderboard any time from the start card, the 🏆 button or `L`; during a shift that pauses it. Each player counts with their best score of the day. The server checks every score against the day's shift (counts that can't happen, points that don't add up) before saving it. Names are visible to anyone with the link. The end card also has a line to paste in the team chat, including your rank. `?seed=20261224` plays another day's shift; `?go` starts straight away (Play again uses it).
+**Leaderboard.** That makes one leaderboard for everyone fair. At the end of a shift you put your score on it with a name (remembered in the browser; asked once). The end card shows the top 10 and where you stand; the start card shows the current leader. You can open the leaderboard any time from the start card, the 🏆 button or `L`; during a shift that pauses it. Each player counts with their best score. The server checks every score against what a shift is made of (counts that can't happen, points that don't add up) before saving it. Names are visible to anyone with the link. The end card also has a line to paste in the team chat, including your rank. `?seed=24` replays one particular shift (for testing); `?go` starts straight away (Play again uses it).
 
 ## Run
 
@@ -35,7 +35,7 @@ Then open the address it prints. It needs an internet connection to load Three.j
 
 ## Deploy
 
-The repository is linked to the Vercel project `mini-sorter-xmas`: every push to `main` deploys to https://mini-sorter-xmas.vercel.app. Scores are kept in the Vercel Blob store `mini-sorter-xmas-scores`, one small file per score (`scores/<day>/…`); Vercel sets `BLOB_READ_WRITE_TOKEN` for the server function.
+The repository is linked to the Vercel project `mini-sorter-xmas`: every push to `main` deploys to https://mini-sorter-xmas.vercel.app. Scores are kept in the Vercel Blob store `mini-sorter-xmas-scores`, one small file per score (`scores/all/…`); Vercel sets `BLOB_READ_WRITE_TOKEN` for the server function.
 
 ## Test
 
@@ -51,7 +51,7 @@ which are only used for checking. Needs Node 22 or newer.
 - The type check uses the JSDoc type comments in the code and the settings in `tsconfig.json`
   (`checkJs`, `strict`). Nothing is compiled: the browser and Vercel serve the `.js` files as they are.
 - `tests/board.test.js` checks the leaderboard's server logic (validating scores, ranking players, saving and reading back) with an in-memory store.
-- `tests/layout.test.js` checks the loop geometry and `tests/wave.test.js` the game rules (clock, routes, points and streaks, the seeded wave and incidents), both in Node.
+- `tests/layout.test.js` checks the loop geometry and `tests/wave.test.js` the game rules (clock, routes, points and streaks, that every shift has the same ingredients, incidents), both in Node.
 - `tests/sim.test.js` runs sorter scenarios from `tests/sim.html` in headless Chrome: parcels pass all three infeed stations and reach the right chute, a closed chute makes parcels go round again, a full bin stops taking parcels, and nothing moves onto the loop when the sorter is stopped.
 - `tests/game.test.js` plays whole shifts in `tests/game.html` with a scripted player: a careful one, nobody at the console, one who codes every no-read wrong, and one at top speed. It checks the score, that every present is accounted for, and that the leaderboard server accepts each real result.
 - `tests/ui.test.js` loads the real page in `tests/ui.html` and plays it with the buttons and keys: start, speed, dispatch, the coding desk, the 22:00 switch and the end card.
@@ -69,7 +69,7 @@ GitHub runs `npm test` on every push and pull request (`.github/workflows/test.y
 | `js/layout.js` | Dimensions and the loop's path (no Three.js, so it can be tested on its own) |
 | `js/scene.js` | Renderer, camera, night lighting, snowy floor, shared materials; trees, snow and twinkling bulbs (`updateDecor`) |
 | `js/state.js` | Settings shared by the console and the simulation |
-| `js/wave.js` | The game's rules: clock, routes and departure times, points and streaks, no-read chance, the seeded wave and incidents (no Three.js) |
+| `js/wave.js` | The game's rules: clock, routes and departure times, points and streaks, no-read chance, what every shift is made of (`RECIPE`), and a shift's presents and incidents from a seed (no Three.js) |
 | `js/game.js` | The shift: feeds the wave to the robot, reacts to the scanner and light grid, sleigh dispatch and cut-offs, incidents, the elf, score (`startShift`, `updateGame`, `dispatch`, `code`, `catchElf`, `gameState`, `onGame`) |
 | `js/elf.js` | The elf: model, placing it on a present, sleigh or the robot, waving, hit test |
 | `js/fx.js` | Sparkle bursts (sleighs taking off, the elf, snowball splats), one reused particle pool |
@@ -84,8 +84,8 @@ GitHub runs `npm test` on every push and pull request (`.github/workflows/test.y
 | `js/simulation.js` | One simulation step, shared by the animation loop and the tests |
 | `js/main.js` | Startup and the animation loop |
 | `js/leaderboard.js` | The browser side of the leaderboard: player id and name, posting a score, fetching the ranking |
-| `api/scores.js` | Server function `/api/scores` on Vercel: GET the day's ranking, POST a score (Vercel Blob) |
-| `api/_board.js` | The leaderboard's logic: checking a score against the day's shift, the ranking, file names |
+| `api/scores.js` | Server function `/api/scores` on Vercel: GET the ranking, POST a score (Vercel Blob) |
+| `api/_board.js` | The leaderboard's logic: checking a score against what a shift is made of, the ranking, file names |
 | `tests/` | `npm test` (not deployed; see `.vercelignore`) |
 
 Each module keeps its own data private and offers a few functions instead; the main ones are named above.

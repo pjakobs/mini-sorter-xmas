@@ -7,7 +7,7 @@
  * @typedef {{ clock: string, score: string, pillA: string, pillB: string, routeA: string, slotsB: number,
  *   desk: string, deskHidden: boolean, delivered: string, sack: string }} Console
  * @typedef {object} UiResult
- * @property {{ startHidden: boolean, endHidden: boolean, day: string } & Console} start
+ * @property {{ startHidden: boolean, endHidden: boolean } & Console} start
  * @property {{ startHidden: boolean } & Console} playing
  * @property {{ out: string, cap: string }} speed
  * @property {{ toasts: string[] }} emptyDispatch
@@ -70,7 +70,7 @@ try {
   /** @type {Partial<UiResult>} */
   const r = {};
 
-  r.start = { startHidden: $('startCard').hidden === true, endHidden: $('endCard').hidden === true, day: text('shiftDay'), ...panel() };
+  r.start = { startHidden: $('startCard').hidden === true, endHidden: $('endCard').hidden === true, ...panel() };
   $('startBtn').click();
   run(2);
   r.playing = { startHidden: $('startCard').hidden === true, ...panel() };

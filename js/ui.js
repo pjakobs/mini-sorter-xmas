@@ -10,7 +10,7 @@ import { settings } from './state.js';
 import { allParcels } from './parcels.js';
 import { isWaitingToMerge, onInfeed } from './infeed.js';
 import { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, catchElf } from './game.js';
-import { REGIONS, routeAt, daySeed, noReadChance, SCORE } from './wave.js';
+import { REGIONS, routeAt, newSeed, noReadChance, SCORE } from './wave.js';
 import { play, unlockAudio, isMuted, setMuted, isMusicOn, setMusicOn, startMusic, stopMusic } from './sfx.js';
 import { player, setPlayer, fetchRanking, postScore } from './leaderboard.js';
 
@@ -46,11 +46,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ENTITIES[c]);
 /** @param {Parcel} p */
 const trayNo = p => p.carrier ? p.carrier.i + 1 : '?';
 
-// The shift: the day's seed unless the address names one (?seed=20261224), and ?go starts at once
+// The shift: a fresh one every time (same ingredients, different order), unless the address names
+// a seed (?seed=24, for testing); ?go starts at once
 const params = new URLSearchParams(location.search);
-const SEED = Number(params.get('seed')) || daySeed(new Date());
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DAY = (SEED % 100) + ' ' + MONTHS[(Math.floor(SEED / 100) % 100 + 11) % 12];
+const SEED = Number(params.get('seed')) || newSeed();
 
 // ---------- Toasts ----------
 /** @param {string} msg @param {'good' | 'bad' | 'info'} [tone] */
@@ -65,21 +64,18 @@ function toast(msg, tone = 'info') {
 }
 
 // ---------- Best scores (this browser only) ----------
-/** @returns {{ day: Record<string, number>, all: number }} */
+/** Your best score in this browser, or null @returns {number | null} */
 function loadBest() {
   try {
-    const v = JSON.parse(localStorage.getItem('nps-best') || '');
-    if (v && typeof v.all === 'number' && v.day && typeof v.day === 'object') return v;
+    const v = JSON.parse(localStorage.getItem('nps-best') || 'null');
+    if (v && typeof v.all === 'number' && Number.isFinite(v.all)) return v.all;
   } catch { /* none yet, or storage unavailable */ }
-  return { day: {}, all: -Infinity };
+  return null;
 }
-/** Records a score; returns the bests before it and whether it beat them @param {number} pts */
+/** Records a score; returns the best before it @param {number} pts */
 function saveBest(pts) {
-  const b = loadBest(), key = String(SEED);
-  const before = { today: key in b.day ? b.day[key] : null, all: Number.isFinite(b.all) ? b.all : null };
-  b.day[key] = Math.max(b.day[key] ?? -Infinity, pts);
-  b.all = Math.max(b.all, pts);
-  try { localStorage.setItem('nps-best', JSON.stringify(b)); } catch { /* ignore */ }
+  const before = loadBest();
+  try { localStorage.setItem('nps-best', JSON.stringify({ all: Math.max(before ?? -Infinity, pts) })); } catch { /* ignore */ }
   return before;
 }
 
@@ -181,16 +177,14 @@ function begin() {
 }
 
 function bindCards() {
-  $('shiftDay').textContent = DAY;
-  $('startDay').textContent = 'shift ' + DAY;
-  $('endDay').textContent = DAY;
-  const b = loadBest(), today = b.day[String(SEED)];
-  $('startBest').textContent = today != null ? 'Your best today: ' + today + ' points' : Number.isFinite(b.all) ? 'Your best so far: ' + b.all + ' points' : 'Everyone gets the same presents today. Compare scores at the coffee machine.';
+  const best = loadBest();
+  $('startBest').textContent = best != null ? 'Your best so far: ' + best + ' points'
+    : 'Every shift is different, but just as hard for everyone. Compare scores on the leaderboard.';
   $('startBtn').addEventListener('click', begin);
-  fetchRanking(SEED).then(r => {
+  fetchRanking().then(r => {
     const top = r.top[0];
     if (!top) return;
-    $('startLeader').textContent = '🏆 Today’s best: ' + top.name + ' with ' + top.points.toLocaleString('en-US') + ' points · ' + r.players + (r.players === 1 ? ' player' : ' players') + ' so far';
+    $('startLeader').textContent = '🏆 Best so far: ' + top.name + ' with ' + top.points.toLocaleString('en-US') + ' points · ' + r.players + (r.players === 1 ? ' player' : ' players') + ' so far';
     $('startLeader').hidden = false;
   }).catch(() => { /* no leaderboard here: just the personal best */ });
   bindBoard();
@@ -226,11 +220,11 @@ async function post() {
   $('boardForm').hidden = true;
   $('boardMsg').textContent = 'Posting your score…';
   try {
-    const r = await postScore(SEED, finalScore.points, finalScore.score);
+    const r = await postScore(finalScore.points, finalScore.score);
     renderRows($('boardRows'), r);
     const me = r.me;
-    $('boardMsg').textContent = me ? 'As ' + player().name + ': your best today is #' + me.rank + ' of ' + r.players + '.' : '';
-    if (me) setShare('🏆 #' + me.rank + ' of ' + r.players + ' today');
+    $('boardMsg').textContent = me ? 'As ' + player().name + ': your best is #' + me.rank + ' of ' + r.players + '.' : '';
+    if (me) setShare('🏆 #' + me.rank + ' of ' + r.players);
     $('boardChange').hidden = false;
   } catch (err) {
     $('boardMsg').textContent = (err instanceof Error ? err.message : 'The leaderboard is not available') + '.';
@@ -256,8 +250,8 @@ function openBoard() {
   $('boardCard').hidden = false;
   $('boardCardMsg').textContent = 'Loading…' + (paused ? ' (the shift is paused)' : '');
   $('boardCardRows').innerHTML = '';
-  fetchRanking(SEED).then(r => {
-    $('boardCardMsg').textContent = (r.players ? r.players + (r.players === 1 ? ' player' : ' players') + ' today, each with their best score.' : 'No scores yet today. Be the first!')
+  fetchRanking().then(r => {
+    $('boardCardMsg').textContent = (r.players ? r.players + (r.players === 1 ? ' player' : ' players') + ', each with their best score.' : 'No scores yet. Be the first!')
       + (r.me ? ' You’re #' + r.me.rank + '.' : '') + (paused ? ' The shift is paused.' : '');
     renderRows($('boardCardRows'), r);
   }).catch(err => {
@@ -270,7 +264,6 @@ function closeBoard() {
   paused = false;
 }
 function bindBoard() {
-  $('boardDay').textContent = DAY;
   $('boardForm').addEventListener('submit', e => {
     e.preventDefault();
     const name = $('boardName', HTMLInputElement).value.trim();
@@ -310,10 +303,10 @@ function showEnd() {
   $('endRows').innerHTML = rows.map(([name, how, pts]) =>
     `<tr><td>${name}</td><td class="num">${how}</td><td class="num">${pts > 0 ? '+' : pts < 0 ? '−' : ''}${Math.abs(pts)}</td></tr>`).join('')
     + `<tr class="sub-row"><td colspan="3">Also: ${s.noReads} no-reads (${s.coded} coded by hand), ${s.coal} coal, ${s.ponies} ${s.ponies === 1 ? 'pony' : 'ponies'}</td></tr>`;
-  $('endBest').textContent = before.today == null ? 'First shift today.'
-    : pts > before.today ? 'New best for today! (was ' + before.today + ')' : 'Your best today: ' + before.today;
+  $('endBest').textContent = before == null ? 'Your first shift.'
+    : pts > before ? 'A new personal best! (was ' + before + ')' : 'Your best so far: ' + before;
   const url = location.origin + location.pathname;
-  shareBase = `🎄 North Pole Sort Centre · ${DAY} · ${pts} pts\n`
+  shareBase = `🎄 North Pole Sort Centre · ${pts} pts\n`
     + `🛷 ${s.delivered} delivered · ❌ ${s.wrong} wrong · ⏰ ${s.missed} missed · 🔥 ${s.bestStreak} streak · 🧝 ${s.elves}/${s.elvesSeen}`;
   shareUrl = url;
   setShare('');
