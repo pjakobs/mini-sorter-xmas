@@ -10,7 +10,7 @@ import { chuteInfo, setChuteOpen, sortStats, takeBin, binParcels, launchSleigh, 
 import { onInfeed } from './infeed.js';
 import { requestPick, robotStatus, robotTurret } from './robot.js';
 import { showElf, hideElf, elfShown, ELF_ON_SLEIGH } from './elf.js';
-import { SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, SCORE, REGIONS, ROUTES, makeWave, makeIncidents, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, clockText } from './wave.js';
+import { SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGIONS, ROUTES, makeWave, makeIncidents, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, clockText } from './wave.js';
 
 /** @typedef {import('./parcels.js').Parcel} Parcel */
 /** @typedef {import('./wave.js').Spec} Spec */
@@ -306,7 +306,7 @@ export function updateGame(dt) {
 
 // ---------- Incidents ----------
 const BANNERS = {
-  outage: { title: 'Scanner rebooting!', sub: 'For 8 seconds every present passing the scanner becomes a no-read. Watch the coding desk.', log: 'WARN  scanner-1: watchdog timeout, restarting' },
+  outage: { title: 'Scanner rebooting!', sub: 'For ' + OUTAGE_SECS + ' seconds every present passing the scanner becomes a no-read. Watch the coding desk.', log: 'WARN  scanner-1: watchdog timeout, restarting' },
   rush: { title: 'Rush hour!', sub: 'Last-minute shoppers: presents arrive twice as fast. Europe’s sleigh leaves at 22:00.', log: 'INFO  infeed: arrival rate ×2.2' },
 };
 function runIncidents() {

@@ -20,6 +20,7 @@ export const SCORE = Object.freeze({
   elf: 15,         // catching the elf
 });
 export const EXPRESS_SECS = 45;  // an express present must be on a sleigh that leaves within this long of arriving
+export const OUTAGE_SECS = 10;   // a scanner reboot: every present passing the scanner becomes a no-read
 export const ELF_SECS = 9;       // how long the elf stays before it scampers off (it hops in the last 2 s)
 /** Streak multiplier: right presents in a row (the streak) multiply each present's points. game.js
  * breaks the streak on a wrong sleigh, a missed present or a present that goes round again. */
@@ -133,8 +134,8 @@ export const daySeed = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 +
  */
 
 /**
- * The shift's incidents in time order: two scanner outages, a rush before Europe's last sleigh
- * and three elves riding presents
+ * The shift's incidents in time order: three scanner outages (early, just before Europe's last
+ * sleigh, and late), a rush and three elves riding presents
  * @param {number} seed
  * @returns {Incident[]}
  */
@@ -147,11 +148,12 @@ export function makeIncidents(seed) {
   const spots = ['present', 'present', 'present'];
   return [
     { kind: 'elf', t: at(32, 42), len: ELF_SECS, spot: spots[0] },
-    { kind: 'outage', t: at(52, 62), len: 8 },
+    { kind: 'outage', t: at(52, 60), len: OUTAGE_SECS },
     { kind: 'rush', t: at(74, 80), len: 14 },
-    { kind: 'elf', t: at(100, 110), len: ELF_SECS, spot: spots[1] },
-    { kind: 'outage', t: at(126, 136), len: 8 },
-    { kind: 'elf', t: at(150, 160), len: ELF_SECS, spot: spots[2] },
+    { kind: 'elf', t: at(96, 104), len: ELF_SECS, spot: spots[1] },
+    { kind: 'outage', t: at(114, 120), len: OUTAGE_SECS },
+    { kind: 'elf', t: at(132, 138), len: ELF_SECS, spot: spots[2] },
+    { kind: 'outage', t: at(150, 158), len: OUTAGE_SECS },
   ];
 }
 

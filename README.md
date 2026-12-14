@@ -11,7 +11,7 @@ It is 18:00 on Christmas Eve and the sleighs leave at midnight. Presents arrive 
 - **Engineer view** (`E` or 🔧): the panel with the scale, scanner and light-grid readings; while it is open, clicking a present shows that present's readings. Hidden by default, so the screen stays a game screen.
 - **Keep your streak.** Right presents in a row count double from the 5th and triple from the 12th. A wrong sleigh, a missed present or one that goes round again breaks it.
 - **Express presents** (gold, ⚡) score triple if their sleigh leaves within 45 s of their arrival: dispatch early, or wait for a full sleigh?
-- **Incidents:** the scanner reboots twice (every label a no-read for 8 s) and there is a rush of last-minute shoppers before Europe's last sleigh.
+- **Incidents:** the scanner reboots three times (every label a no-read for 10 s) and there is a rush of last-minute shoppers before Europe's last sleigh.
 - **The elf** shows up three times, riding a present on the loop. Click it within 9 s (it hops when it is about to leave) for a bonus; missing it costs nothing.
 - Coal for the naughty list and the odd pony go to the coal bunker by themselves.
 

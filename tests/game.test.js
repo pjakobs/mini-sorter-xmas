@@ -37,8 +37,8 @@ test('a careful player delivers most presents, fills sleighs and never uses the 
   assert.ok(s.streakBonus > 0 && s.bestStreak >= 8, 'a long streak pays');
 });
 
-test('the shift has two scanner reboots, a rush and three elves, and a quick player catches every elf', { skip }, () => {
-  assert.equal(good.events.filter(e => e === 'Scanner rebooting!').length, 2);
+test('the shift has three scanner reboots, a rush and three elves, and a quick player catches every elf', { skip }, () => {
+  assert.equal(good.events.filter(e => e === 'Scanner rebooting!').length, 3);
   assert.equal(good.events.filter(e => e === 'Rush hour!').length, 1);
   assert.equal(good.end.score.elvesSeen, 3);
   assert.equal(good.end.score.elves, 3);

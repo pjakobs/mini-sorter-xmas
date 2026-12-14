@@ -79,7 +79,7 @@ test('incidents: the same for everyone on a day, in order, never overlapping, no
   assert.deepEqual(makeIncidents(20261224), makeIncidents(20261224));
   for (const seed of [1, 20261214, 20261224, 777]) {
     const inc = makeIncidents(seed);
-    assert.deepEqual(inc.map(i => i.kind).sort(), ['elf', 'elf', 'elf', 'outage', 'outage', 'rush']);
+    assert.deepEqual(inc.map(i => i.kind).sort(), ['elf', 'elf', 'elf', 'outage', 'outage', 'outage', 'rush']);
     assert.deepEqual(inc.filter(i => i.kind === 'elf').map(i => i.spot), ['present', 'present', 'present'], 'the elf rides presents');
     assert.ok(inc[0].t >= 30);
     for (let i = 1; i < inc.length; i++) assert.ok(inc[i].t >= inc[i - 1].t + inc[i - 1].len, `seed ${seed}: incident ${i} overlaps`);
