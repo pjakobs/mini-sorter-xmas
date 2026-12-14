@@ -217,7 +217,9 @@ button kbd { font-family: var(--font-mono); text-transform: none; letter-spacing
 /* A double read: both cities on one line, the note below */
 .label-card.double b { grid-column: 1 / -1; font-size: 21px; }
 .label-card.double #deskCountry { grid-column: 1 / -1; align-self: start; }
-.smudge { position: absolute; right: -10px; top: -14px; width: 70px; height: 50px; border-radius: 50%; background: radial-gradient(#6b4226cc, #6b422600 70%); pointer-events: none; }
+.smudge { position: absolute; right: 4px; top: -12px; width: 66px; height: 66px; pointer-events: none; transform: rotate(-12deg); z-index: 0;
+  /* a mug ring: someone put their hot chocolate down on the label, which is why the scanner can't read it */
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='38' fill='none' stroke='%237a4a22' stroke-opacity='0.16' stroke-width='9'/><path d='M14 58 A38 38 0 0 1 62 13' fill='none' stroke='%237a4a22' stroke-opacity='0.45' stroke-width='3.5' stroke-linecap='round'/><path d='M70 18 A38 38 0 0 1 86 62' fill='none' stroke='%237a4a22' stroke-opacity='0.3' stroke-width='2.5' stroke-linecap='round'/><path d='M80 74 A38 38 0 0 1 30 84' fill='none' stroke='%237a4a22' stroke-opacity='0.4' stroke-width='3' stroke-linecap='round'/><circle cx='92' cy='30' r='3.2' fill='%237a4a22' fill-opacity='0.35'/><circle cx='8' cy='76' r='2.2' fill='%237a4a22' fill-opacity='0.3'/></svg>") center / contain no-repeat; }
 .code-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .code-btns button { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; padding: 7px 6px; }
 .desk { min-height: 52px; }
@@ -391,3 +393,4 @@ button.go small { font-family: var(--font-mono); font-size: 11px; font-weight: 6
 /* The express countdown and the going-round count have a fixed slot, so the Dispatch button never moves */
 .sl-status { display: flex; flex-direction: column; justify-content: flex-start; min-height: 32px; line-height: 16px; }
 .sl-status span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.label-card > :not(.smudge) { position: relative; z-index: 1; } /* the text sits on top of the stain */
