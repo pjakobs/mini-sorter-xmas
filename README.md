@@ -1,0 +1,80 @@
+# North Pole Sort Centre
+
+A three-minute Christmas game on top of the Mini Loop Sorter, a 3D tilt-tray loop sorter that runs in the browser (Three.js).
+
+It is 18:00 on Christmas Eve and the sleighs leave at midnight. Presents arrive faster and faster; the robot arm puts them on the infeed, which weighs, scans and measures them, and the loop tips each one into its sleigh. You run the console:
+
+- **Left and right, as on screen.** The red sleigh on the left takes the Americas all evening. The green sleigh on the right takes Europe until 22:00, then switches to Asia & Oceania. Anything not on its last sleigh misses Christmas. The console shows the sleighs side by side in the same order, named by where they go.
+- **Dispatch the sleighs** (`A` left, `D` right). Each holds 9 presents; a full one earns a bonus. While a sleigh is full or away delivering (6 s), its presents go round again.
+- **Code the no-reads** (`←` / `→`). Cocoa on a label means the scanner can't read it; it goes round until you send it left or right from the coding desk. You get the city, so you need to know your geography.
+- **Choose a speed** (slider or `↑` / `↓`). A faster sorter moves presents sooner but blurs more labels.
+- **Engineer view** (`E` or 🔧, or click a present): the panel with the scale, scanner and light-grid readings. Hidden by default, so the screen stays a game screen.
+- **Keep your streak.** Right presents in a row count double from the 5th and triple from the 12th. A wrong sleigh, a missed present or one that goes round again breaks it.
+- **Express presents** (gold, ⚡) score triple if their sleigh leaves within 45 s of their arrival: dispatch early, or wait for a full sleigh?
+- **Incidents:** the scanner reboots twice (every label a no-read for 8 s) and there is a rush of last-minute shoppers before Europe's last sleigh.
+- **The elf** shows up three times, riding a present on the loop. Click it within 9 s (it hops when it is about to leave) for a bonus; missing it costs nothing.
+- Coal for the naughty list and the odd pony go to the coal bunker by themselves.
+
+Points: delivered +10 (express +20 more), full sleigh +20, elf +15, wrong sleigh −20, missed −10, each lap −1, and the streak multiplier on top.
+
+Everyone gets the same presents, incidents and elves on the same day (all seeded with the date), so scores can be compared. The end card has a line to paste in the team chat. Best scores are kept in the browser. `?seed=20261224` plays another day's shift; `?go` starts straight away (Play again uses it).
+
+## Run
+
+The page uses JavaScript modules, which browsers don't load from a file opened directly, so serve the folder:
+
+```sh
+npx serve          # or: python3 -m http.server
+```
+
+Then open the address it prints. It needs an internet connection to load Three.js from a CDN. There is no build step.
+
+## Test
+
+```sh
+npm test
+```
+
+Run `npm install` once first: it installs TypeScript and the type definitions for Three.js and Node,
+which are only used for checking. Needs Node 22 or newer.
+
+`npm test` first type-checks all the JavaScript (`npm run typecheck` does only that), then runs the tests:
+
+- The type check uses the JSDoc type comments in the code and the settings in `tsconfig.json`
+  (`checkJs`, `strict`). Nothing is compiled: the browser and Vercel serve the `.js` files as they are.
+- `tests/layout.test.js` checks the loop geometry and `tests/wave.test.js` the game rules (clock, routes, points and streaks, the seeded wave and incidents), both in Node.
+- `tests/sim.test.js` runs sorter scenarios from `tests/sim.html` in headless Chrome: parcels pass all three infeed stations and reach the right chute, a closed chute makes parcels go round again, a full bin stops taking parcels, and nothing moves onto the loop when the sorter is stopped.
+- `tests/game.test.js` plays whole shifts in `tests/game.html` with a scripted player: a careful one, nobody at the console, one who codes every no-read wrong, and one at top speed. It checks the score and that every present is accounted for.
+- `tests/ui.test.js` loads the real page in `tests/ui.html` and plays it with the buttons and keys: start, speed, dispatch, the coding desk, the 22:00 switch and the end card.
+
+The browser tests share `tests/browser.js`, which serves the project and runs Chrome. They need Chrome (set `CHROME_PATH` if it isn't in the usual place; without Chrome they are skipped) and an internet connection for Three.js.
+
+GitHub runs `npm test` on every push and pull request (`.github/workflows/test.yml`).
+
+## Code
+
+| File | What it holds |
+| --- | --- |
+| `index.html` | Page structure, the start and end cards, and the import map for Three.js |
+| `style.css` | Styles for the console, panels and cards |
+| `js/layout.js` | Dimensions and the loop's path (no Three.js, so it can be tested on its own) |
+| `js/scene.js` | Renderer, camera, night lighting, snowy floor, shared materials; trees, snow and twinkling bulbs (`updateDecor`) |
+| `js/state.js` | Settings shared by the console and the simulation |
+| `js/wave.js` | The game's rules: clock, routes and departure times, points and streaks, no-read chance, the seeded wave and incidents (no Three.js) |
+| `js/game.js` | The shift: feeds the wave to the robot, reacts to the scanner and light grid, sleigh dispatch and cut-offs, incidents, the elf, score (`startShift`, `updateGame`, `dispatch`, `code`, `catchElf`, `gameState`, `onGame`) |
+| `js/elf.js` | The elf: model, placing it on a present, sleigh or the robot, waving, hit test |
+| `js/fx.js` | Sparkle bursts (sleighs taking off, the elf, snowball splats), one reused particle pool |
+| `js/snow.js` | Snowballs: click anywhere to throw one; it splats and leaves a patch that melts |
+| `js/parcels.js` | Presents, coal and pony crates: size, weight, label and mesh; the parcel list |
+| `js/sorter.js` | Loop frame and lights, trays, the two sleigh chutes and the coal bunker, sleigh flights (`chuteInfo`, `takeBin`, `launchSleigh`, `setChuteSign`, `sortStats`) |
+| `js/infeed.js` | Belt, merge belt, scale, label scanner, light grid and the merge onto a tray (`onInfeed` for station readings) |
+| `js/robot.js` | Robot arm (with Santa hat) and pallet (`requestPick`, `robotStatus`) |
+| `js/ui.js` | Game console, coding desk, present information panel, toasts, incident banners, floating points, no-read markers, clicking in the 3D view |
+| `js/sfx.js` | Synthesised sounds (Web Audio) and the background music player; `M` mutes everything, 🎵 switches the music |
+| `js/music.js` | The background ambience: slow chords, chimes and distant sleigh bells, with a room reverb |
+| `js/simulation.js` | One simulation step, shared by the animation loop and the tests |
+| `js/main.js` | Startup and the animation loop |
+| `tests/` | `npm test` (not deployed; see `.vercelignore`) |
+
+Each module keeps its own data private and offers a few functions instead; the main ones are named above.
+Only `settings` is shared directly. Parcel objects are passed between modules as plain records.

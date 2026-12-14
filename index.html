@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>North Pole Sort Centre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js",
+    "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<canvas id="scene" aria-label="3D view of the North Pole sort centre: a loop sorter with two sleighs"></canvas>
+
+<div class="hud" id="hud">
+  <div><span>Clock</span><b class="num-big" id="clock">18:00</b></div>
+  <div><span>Score</span><b class="num-big" id="score">0</b></div>
+  <span class="streak" id="streak" hidden></span>
+</div>
+
+<aside class="panel game">
+  <header>
+    <div class="row">
+      <p class="eyebrow">Christmas Eve · <span id="shiftDay">—</span></p>
+      <span class="icons">
+        <button class="icon off" id="engineer" aria-label="Engineer view off" title="Engineer view: scale, scanner and light grid readings (E)">🔧</button>
+        <button class="icon" id="music" aria-label="Music on" title="Background music on/off">🎵</button>
+        <button class="icon" id="mute" aria-label="Sound on" title="All sound on/off (M)">🔔</button>
+      </span>
+    </div>
+    <h1>North Pole Sort Centre</h1>
+  </header>
+
+  <section class="sleighs">
+    <h2>Sleighs <span class="sub">as you see them on the loop</span></h2>
+    <div class="sleigh" id="sleighB">
+      <div class="row"><span class="name"><i class="dot b"></i><span data-role="name">Americas</span></span></div>
+      <div class="row"><span class="sub" data-role="route">leaves 24:00</span><span class="pill" data-role="pill">Loading</span></div>
+      <div class="slots" data-role="slots"></div>
+      <span class="express-left" data-role="express" hidden></span>
+      <button class="go" data-role="go">Dispatch <kbd>A</kbd></button>
+    </div>
+    <div class="sleigh" id="sleighA">
+      <div class="row"><span class="name"><i class="dot a"></i><span data-role="name">Europe</span></span></div>
+      <div class="row"><span class="sub" data-role="route">leaves 22:00</span><span class="pill" data-role="pill">Loading</span></div>
+      <div class="slots" data-role="slots"></div>
+      <span class="express-left" data-role="express" hidden></span>
+      <button class="go" data-role="go">Dispatch <kbd>D</kbd></button>
+    </div>
+  </section>
+
+  <section class="desk" id="desk">
+    <div class="row"><h2>Coding desk</h2><span class="pill none" id="deskCount">0 waiting</span></div>
+    <p class="sub" id="deskEmpty">Every label read fine. Nothing to code.</p>
+    <div id="deskCard" hidden>
+      <div class="label-card">
+        <span class="mono" id="deskId">—</span>
+        <b id="deskCity">—</b>
+        <span id="deskCountry">—</span>
+        <span class="smudge" aria-hidden="true"></span>
+      </div>
+      <p class="sub" id="deskNext" hidden></p>
+      <div class="code-btns">
+        <button id="codeB"><kbd>←</kbd><i class="dot b"></i><span id="codeBName">Americas</span></button>
+        <button id="codeA"><span id="codeAName">Europe</span><i class="dot a"></i><kbd>→</kbd></button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="row">
+      <h2><label for="speed">Sorter speed</label></h2>
+      <span class="big" id="speedOut">1.8 m/s</span>
+    </div>
+    <input type="range" id="speed" min="0.6" max="3" step="0.1" value="1.8">
+    <p class="sub num" id="capOut"></p>
+  </section>
+
+  <section>
+    <div class="stats">
+      <div><span>Delivered</span><b class="big" id="stDelivered">0</b></div>
+      <div><span>Wrong sleigh</span><b class="big" id="stWrong">0</b></div>
+      <div><span>Laps</span><b class="big" id="stLaps">0</b></div>
+      <div><span>In the sack</span><b class="big" id="stSack">0</b></div>
+    </div>
+  </section>
+
+  <p class="hint">Left sleigh: <kbd>A</kbd> dispatch, <kbd>←</kbd> code. Right sleigh: <kbd>D</kbd> dispatch, <kbd>→</kbd> code. <kbd>↑</kbd> <kbd>↓</kbd> speed. <kbd>E</kbd> engineer view. Click a present to see its readings, anywhere else to throw a snowball. Drag to orbit, scroll to zoom.</p>
+</aside>
+
+<aside class="panel lg" aria-label="Parcel information">
+  <header>
+    <p class="eyebrow" id="infoMode">Last scanned</p>
+    <div class="lg-id">
+      <h1 id="lgId">—</h1>
+      <span class="pill none" id="lgDest">Waiting</span>
+    </div>
+  </header>
+  <div id="lgCard" class="lg-body">
+    <section>
+      <h2>Scale</h2>
+      <dl class="dims">
+        <div><dt>Weight</dt><dd><span id="wKg">—</span> <small>kg</small></dd></div>
+        <div><dt>Vol. wt</dt><dd><span id="wVol">—</span> <small>kg</small></dd></div>
+        <div><dt>Charged</dt><dd><span id="wChg">—</span> <small>kg</small></dd></div>
+        <div class="wide"><dt>Density</dt><dd><span id="wDen">—</span> <small>kg/m³</small></dd></div>
+      </dl>
+      <p class="sub" id="wNote">Volumetric weight is L × W × H in cm ÷ 5000. The higher of the two is charged.</p>
+    </section>
+    <section>
+      <h2>Label scan</h2>
+      <dl class="kv">
+        <dt>Barcode</dt><dd id="kBarcode">—</dd>
+        <dt>Ship to</dt><dd id="kDest">—</dd>
+        <dt>Sleigh</dt><dd id="kRoute">—</dd>
+        <dt>Service</dt><dd id="kService">—</dd>
+        <dt>Read</dt><dd id="kRead">Waiting for the first parcel to pass the scanner.</dd>
+      </dl>
+    </section>
+    <section>
+      <h2>Light grid</h2>
+      <dl class="dims">
+        <div><dt>Length</dt><dd><span id="lgL">—</span> <small>mm</small></dd></div>
+        <div><dt>Width</dt><dd><span id="lgW">—</span> <small>mm</small></dd></div>
+        <div><dt>Height</dt><dd><span id="lgH">—</span> <small>mm</small></dd></div>
+        <div class="wide"><dt>Volume</dt><dd><span id="lgV">—</span> <small>litre</small></dd></div>
+      </dl>
+    </section>
+    <section>
+      <h2>Where it is now</h2>
+      <p class="status" id="kStatus" aria-live="polite">—</p>
+    </section>
+  </div>
+  <button class="small" id="follow" hidden>Show last scanned</button>
+  <section class="lg-hist">
+    <h2>Recent scans</h2>
+    <table>
+      <thead><tr><th>Present</th><th>Ship to</th><th>kg</th><th>Sleigh</th></tr></thead>
+      <tbody id="lgHist"></tbody>
+    </table>
+  </section>
+</aside>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="banner" id="banner" hidden role="status"><b id="bannerTitle"></b><span id="bannerSub"></span><code id="bannerLog"></code></div>
+<div class="floats" id="floats" aria-hidden="true"></div>
+
+<div class="overlay" id="startCard">
+  <div class="card">
+    <p class="eyebrow">Christmas Eve · <span id="startDay">—</span></p>
+    <h1>North Pole Sort Centre</h1>
+    <p class="lead">It is 18:00 and the sleighs leave at midnight. Get as many presents as you can onto the right sleigh. A shift takes 3 minutes.</p>
+    <ul class="rules">
+      <li><b>Left and right, like on screen.</b> The red sleigh on the left takes the Americas. The green one on the right takes Europe until 22:00, then Asia &amp; Oceania. Europe's presents that aren't on a sleigh by then miss Christmas.</li>
+      <li><b>Dispatch the sleighs</b> with <kbd>A</kbd> (left) and <kbd>D</kbd> (right). A full sleigh (9) earns a bonus, but while it is full or away, its presents go round again.</li>
+      <li><b>Code the no-reads.</b> Cocoa on a label means the scanner can't read it. Look at the city and send it left <kbd>←</kbd> or right <kbd>→</kbd>.</li>
+      <li><b>Keep your streak.</b> Right presents in a row count double after 5 and triple after 12. A wrong sleigh, a missed present or one that goes round again breaks it. Gold <b>express</b> presents score triple if their sleigh leaves within 45 s.</li>
+      <li><b>Expect trouble</b>, like a scanner reboot or a last-minute rush. And if you spot an elf, click it.</li>
+      <li><b>Choose your speed.</b> A faster sorter moves more presents but blurs more labels.</li>
+    </ul>
+    <p class="sub points">Delivered +10 · Express +20 more · Full sleigh +20 · Elf +15 · Wrong sleigh −20 · Missed −10 · Each lap −1</p>
+    <button class="primary" id="startBtn">Start shift</button>
+    <p class="sub" id="startBest"></p>
+  </div>
+</div>
+
+<div class="overlay" id="endCard" hidden>
+  <div class="card">
+    <p class="eyebrow">Shift over · <span id="endDay">—</span></p>
+    <h1><span id="endPoints">0</span> points</h1>
+    <p class="lead" id="endVerdict"></p>
+    <table class="breakdown"><tbody id="endRows"></tbody></table>
+    <p class="sub" id="endBest"></p>
+    <pre class="share" id="shareText"></pre>
+    <div class="row">
+      <button id="copyBtn">Copy result</button>
+      <button class="primary" id="againBtn">Play again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Shown if the simulator fails to start: modules don't load from file://, or the CDN is unreachable
+  (function () {
+    var fromFile = location.protocol === 'file:';
+    setTimeout(function () {
+      if (window.sorterStarted) return;
+      var msg = fromFile
+        ? 'This page needs a local web server. In the project folder run <code>npx serve</code> and open the address it prints.'
+        : 'The 3D engine could not load. Check your connection and reload the page.';
+      document.body.insertAdjacentHTML('beforeend', '<div class="error"><p>' + msg + '</p></div>');
+    }, fromFile ? 500 : 8000);
+  })();
+</script>
+</body>
+</html>

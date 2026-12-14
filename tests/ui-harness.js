@@ -1,0 +1,114 @@
+// Runs the real game page (index.html's markup and js/main.js), plays it with the keyboard and
+// buttons the way a person would and records what the console showed. The simulation and the game
+// are stepped directly, as in game-harness.js, because headless Chrome barely runs the animation loop.
+
+// What the page reports; ui.test.js reads it with these types
+/**
+ * @typedef {{ clock: string, score: string, pillA: string, pillB: string, routeA: string, slotsB: number,
+ *   desk: string, deskHidden: boolean, delivered: string, sack: string }} Console
+ * @typedef {object} UiResult
+ * @property {{ startHidden: boolean, endHidden: boolean, day: string } & Console} start
+ * @property {{ startHidden: boolean } & Console} playing
+ * @property {{ out: string, cap: string }} speed
+ * @property {{ toasts: string[] }} emptyDispatch
+ * @property {Console} loadedB
+ * @property {Console & { toasts: string[] }} dispatchedB
+ * @property {Console & { city: string, codeA: string, codeB: string }} noRead
+ * @property {Console} coded
+ * @property {Console} after22
+ * @property {{ endHidden: boolean, points: string, share: string, rows: number, best: string } & Console} end
+ * @property {string[]} errors
+ */
+
+const out = /** @type {HTMLElement} */ (document.getElementById('result'));
+/** @param {{ ok: true, result: UiResult } | { ok: false, error: string }} obj */
+const report = obj => { out.textContent = JSON.stringify(obj); };
+
+try {
+  try { localStorage.removeItem('nps-best'); } catch { /* ignore */ }
+  const html = await (await fetch('../index.html')).text();
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  page.querySelectorAll('script').forEach(s => s.remove());
+  document.body.insertAdjacentHTML('afterbegin', page.body.innerHTML);
+
+  /** @type {string[]} */
+  const errors = [];
+  window.addEventListener('error', e => errors.push(String(e.message)));
+  await import('../js/main.js');
+  const { step } = await import('../js/simulation.js');
+  const { refreshUI, tickGame } = await import('../js/ui.js');
+  const { gameState, codingQueue, sleighOf } = await import('../js/game.js');
+
+  /** @param {string} id */
+  const $ = id => {
+    const el = document.getElementById(id);
+    if (!el) throw new Error('No #' + id);
+    return el;
+  };
+  /** @param {string} id */
+  const text = id => $(id).textContent ?? '';
+  /** @param {number} secs */
+  const run = secs => { for (let i = 0; i < secs * 60; i++) { step(1 / 60); tickGame(1 / 60); } };
+  /** Runs until cond holds or the shift ends @param {() => boolean} cond */
+  const runUntil = cond => { for (let i = 0; i < 60 * 240 && !cond() && gameState().phase !== 'over'; i++) run(1 / 60); };
+  /** @param {string} key */
+  const press = key => window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  /** @param {'A' | 'B'} key @param {string} role */
+  const sleigh = (key, role) => {
+    const el = $('sleigh' + key).querySelector(`[data-role="${role}"]`);
+    if (!(el instanceof HTMLElement)) throw new Error(`No ${role} in sleigh ${key}`);
+    return el;
+  };
+  const toasts = () => [...$('toasts').children].map(t => t.textContent ?? '');
+  // The app refreshes the console every 0.15 s; here it is refreshed before each reading
+  /** @returns {Console} */
+  const panel = () => (refreshUI(), {
+    clock: text('clock'), score: text('score'), pillA: sleigh('A', 'pill').textContent ?? '', pillB: sleigh('B', 'pill').textContent ?? '',
+    routeA: (sleigh('A', 'name').textContent ?? '') + ' · ' + (sleigh('A', 'route').textContent ?? ''), slotsB: sleigh('B', 'slots').querySelectorAll('i.on').length,
+    desk: text('deskCount'), deskHidden: $('deskCard').hidden === true, delivered: text('stDelivered'), sack: text('stSack'),
+  });
+  /** @type {Partial<UiResult>} */
+  const r = {};
+
+  r.start = { startHidden: $('startCard').hidden === true, endHidden: $('endCard').hidden === true, day: text('shiftDay'), ...panel() };
+  $('startBtn').click();
+  run(2);
+  r.playing = { startHidden: $('startCard').hidden === true, ...panel() };
+
+  // The speed slider shows the tray rate and the no-read risk
+  const speed = /** @type {HTMLInputElement} */ ($('speed'));
+  speed.value = '2.5';
+  speed.dispatchEvent(new Event('input'));
+  r.speed = { out: text('speedOut'), cap: text('capOut') };
+
+  // Dispatching an empty sleigh only shows a message
+  press('d');
+  r.emptyDispatch = { toasts: toasts() };
+
+  // The Americas sleigh (B, on the left) gets its first present; A sends it off
+  runUntil(() => gameState().sleighs[1].onBoard >= 1);
+  r.loadedB = panel();
+  press('a');
+  r.dispatchedB = { ...panel(), toasts: toasts() };
+
+  // At top speed a no-read soon turns up on the coding desk; the right key sends it on
+  runUntil(() => codingQueue().length > 0);
+  const p = codingQueue()[0];
+  r.noRead = { ...panel(), city: text('deskCity'), codeA: text('codeA'), codeB: text('codeB') };
+  if (p && p.spec) press(sleighOf(p.spec.region) === 'A' ? 'ArrowRight' : 'ArrowLeft');
+  r.coded = panel();
+
+  // Past 22:00 sleigh A serves Asia & Oceania
+  runUntil(() => gameState().t > 125);
+  r.after22 = panel();
+
+  // Midnight: the end card shows the score and a line to share
+  runUntil(() => false);
+  run(3);
+  r.end = { endHidden: $('endCard').hidden === true, points: text('endPoints'), share: text('shareText'), rows: $('endRows').children.length, best: text('endBest'), ...panel() };
+
+  r.errors = errors;
+  report({ ok: true, result: /** @type {UiResult} every field is set above */ (r) });
+} catch (e) {
+  report({ ok: false, error: String(e instanceof Error && e.stack || e) });
+}
