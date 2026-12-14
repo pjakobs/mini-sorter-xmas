@@ -49,9 +49,10 @@ const glowMat = new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true
 /** A candy cane appears in the tray, which starts to rattle, smoke and glow: a jam is coming @param {Carrier} c */
 export function warnJam(c) {
   clearJam();
-  const hitbox = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.4), new THREE.MeshBasicMaterial({ visible: false }));
-  hitbox.position.y = TRAY_Y + 0.55;
-  c.g.add(hitbox);
+  // What a snowball has to hit: the cane, with a little margin (about the tray's size, up to the hook)
+  const hitbox = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.6, 1.0), new THREE.MeshBasicMaterial({ visible: false }));
+  hitbox.position.y = 0.8;
+  c.pivot.add(hitbox);
   const cane = new THREE.Mesh(caneGeo, caneMat);
   cane.castShadow = true;
   cane.position.set(-0.15, 0.02, 0.05);
@@ -112,12 +113,21 @@ export function freeJam(popped) {
 
 /** Is the ray on the jammed tray? @param {THREE.Raycaster} ray */
 export const jamHit = ray => !!jam && jam.phase !== 'freeing' && ray.intersectObject(jam.hitbox, false).length > 0;
+/** Where the ray meets the cane's hit area, or null @param {THREE.Raycaster} ray @returns {THREE.Vector3 | null} */
+export const jamPoint = ray => (jam && jam.phase !== 'freeing' && ray.intersectObject(jam.hitbox, false)[0]?.point) || null;
+const box = new THREE.Box3();
+/** Does a snowball landing at p hit the cane (where the tray is now, not where it was when thrown)? @param {THREE.Vector3} p */
+export function jamCatches(p) {
+  if (!jam || jam.phase === 'freeing') return false;
+  jam.hitbox.updateWorldMatrix(true, false);
+  return box.setFromObject(jam.hitbox).expandByScalar(0.08).containsPoint(p);
+}
 /** The rattling or jammed tray, for a snowball to fly to @returns {THREE.Object3D | null} */
 export const jamTarget = () => (jam && jam.phase !== 'freeing' ? jam.c.g : null);
 
 function clearJam() {
   if (!jam) return;
-  jam.c.g.remove(jam.hitbox);
+  jam.c.pivot.remove(jam.hitbox);
   if (jam.beacon) jam.c.g.remove(jam.beacon);
   if (jam.glow) jam.c.pivot.remove(jam.glow);
   if (jam.cane) jam.cane.parent?.remove(jam.cane);

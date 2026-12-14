@@ -10,18 +10,19 @@ const FLIGHT = 0.5; // seconds in the air
 const ballGeo = new THREE.SphereGeometry(0.14, 14, 10);
 const snowMat = mat(0xffffff, { roughness: 0.9, emissive: 0x2a3340 });
 const patchGeo = new THREE.SphereGeometry(0.3, 14, 6);
-/** @type {{ mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3, normal: THREE.Vector3, t: number, hit?: () => void, follow?: THREE.Object3D }[]} */
+/** @type {{ mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3, normal: THREE.Vector3, t: number, hit?: () => (boolean | void), follow?: THREE.Object3D }[]} */
 const balls = [];
 /** @type {{ mesh: THREE.Mesh, t: number }[]} */
 const patches = [];
 const right = new THREE.Vector3(), up = new THREE.Vector3();
 
 /**
- * Throws a snowball at a point; normal is the surface's, for the patch; hit runs on impact.
+ * Throws a snowball at a point; normal is the surface's, for the patch; hit runs on impact (when it
+ * returns false the ball missed whatever it was meant for, and leaves a patch like any other).
  * With follow, it homes in on a moving thing (the elf riding a present), aiming 0.6 m above it.
  * @param {THREE.Vector3} to
  * @param {THREE.Vector3} [normal]
- * @param {() => void} [hit]
+ * @param {() => (boolean | void)} [hit]
  * @param {THREE.Object3D} [follow]
  */
 export function throwSnowball(to, normal = new THREE.Vector3(0, 1, 0), hit, follow) {
@@ -50,7 +51,7 @@ export function updateSnow(dt) {
     balls.splice(balls.indexOf(b), 1);
     burst(b.to.clone().addScaledVector(b.normal, 0.05), [0xffffff, 0xe6eef7], 30, 1.6, 0.8);
     play('poof');
-    if (b.hit) { b.hit(); continue; } // a hit on something (the elf): just the puff, no patch left in the air
+    if (b.hit && b.hit() !== false) continue; // a hit on something (the elf): just the puff, no patch left in the air
     const patch = new THREE.Mesh(patchGeo, snowMat.clone());
     patch.position.copy(b.to);
     patch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.normal);

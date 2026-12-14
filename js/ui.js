@@ -6,7 +6,7 @@ import { N, PITCH } from './layout.js';
 import { canvas, camera, scene, drawing } from './scene.js';
 import { elfHit, updateElf, hideElf } from './elf.js';
 import { throwSnowball, updateSnow } from './snow.js';
-import { jamHit, jamTarget, updateJam } from './jam.js';
+import { jamHit, jamPoint, jamTarget, jamCatches, updateJam } from './jam.js';
 import { updateFx } from './fx.js';
 import { settings } from './state.js';
 import { allParcels } from './parcels.js';
@@ -669,12 +669,28 @@ function updateJamTag() {
   tag.style.top = ((1 - proj.y) / 2 * innerHeight) + 'px';
 }
 
-/** Throws a snowball at the jammed tray; it counts when it lands */
+// The arm needs a moment between snowballs, so aiming beats clicking fast
+const RELOAD_MS = 500;
+let lastThrow = -1e9;
+/** Can a snowball be thrown now? Starts the reload when it can. */
+function ready() {
+  const now = performance.now();
+  if (now - lastThrow < RELOAD_MS) return false;
+  lastThrow = now;
+  return true;
+}
+/**
+ * On landing: did it hit the jammed tray's cane where the tray is now? While the tray still moves
+ * (the warning), the ball doesn't steer, so you have to aim ahead of it.
+ * @param {THREE.Vector3} at
+ */
+const landsOnJam = at => () => { if (!jamCatches(at)) return false; hitJam(); return true; };
+/** R: a snowball at the tray where it is now (a hit once it has stopped; while it moves, it misses) */
 function snowballAtJam() {
   const tray = jamTarget();
-  if (!tray) return;
-  const at = tray.position.clone().setY(1.5);
-  throwSnowball(at, new THREE.Vector3(0, 1, 0), () => { hitJam(); }, tray);
+  if (!tray || !ready()) return;
+  const at = tray.position.clone().setY(1.1);
+  throwSnowball(at, new THREE.Vector3(0, 1, 0), landsOnJam(at));
 }
 
 function bindPointer() {
@@ -685,9 +701,11 @@ function bindPointer() {
     if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5 || e.button !== 0) return;
     downAt = null;
     aim(e);
-    // A jammed tray: snowballs knock the candy cane loose
-    if (jamHit(ray)) { snowballAtJam(); return; }
+    // The cane in a rattling or jammed tray: the ball flies to where you clicked; it counts if the cane is there when it lands
+    const onCane = jamPoint(ray);
+    if (onCane) { if (ready()) throwSnowball(onCane, new THREE.Vector3(0, 1, 0), () => { landsOnJam(onCane)(); return true; }); return; }
     if (elfHit(ray)) {
+      if (!ready()) return;
       // Caught with a snowball
       const at = new THREE.Vector3(), elfObj = scene.getObjectByName('elf');
       elfObj?.getWorldPosition(at);
@@ -700,11 +718,13 @@ function bindPointer() {
     if (hp) { select(hp); return; }
     if (selected) select(null);
     // Anywhere else: a snowball at whatever is there
+    if (!ready()) return;
     const hit = ray.intersectObjects(scene.children, true).find(h => h.object instanceof THREE.Mesh && h.object.visible
       && !(Array.isArray(h.object.material) ? false : h.object.material.transparent && h.object.material.opacity === 0));
     if (hit) {
       const normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
-      throwSnowball(hit.point, normal);
+      // Aimed ahead of a moving jammed tray, it can still catch the cane when it lands
+      throwSnowball(hit.point, normal, jamTarget() ? landsOnJam(hit.point) : undefined);
     }
   });
   canvas.addEventListener('pointermove', e => {

@@ -23,7 +23,7 @@
  * @property {PauseView} tabHidden
  * @property {PauseView} resumedEsc
  * @property {Console} after22
- * @property {{ warned: boolean, loopWhileJammed: number, banner: boolean, hitsCounted: boolean[], loopAfter: number, fixed: number, bannerAfter: boolean }} jam
+ * @property {{ warned: boolean, aimNow: boolean, aimLater: boolean, onCane: boolean, offCane: boolean, loopWhileJammed: number, banner: boolean, hitsCounted: boolean[], loopAfter: number, fixed: number, bannerAfter: boolean }} jam
  * @property {{ endHidden: boolean, points: string, share: string, rows: number, best: string, badges: number, badgeNote: string } & Console} end
  * @property {string[]} errors
  */
@@ -47,6 +47,7 @@ try {
   const { refreshUI, tickGame, isPaused } = await import('../js/ui.js');
   const { gameState, codingQueue, sleighOf, hitJam } = await import('../js/game.js');
   const { settings } = await import('../js/state.js');
+  const { jamTarget, jamCatches } = await import('../js/jam.js');
 
   /** @param {string} id */
   const $ = id => {
@@ -143,12 +144,24 @@ try {
   // The second tray jam: it rattles, then stops the loop; three snowballs free it
   runUntil(() => gameState().jam?.phase === 'warn');
   const warned = gameState().jam?.phase === 'warn';
+  // While it rattles the tray moves: aimed at where the cane is now, a snowball misses by the time it lands
+  const tray1 = jamTarget();
+  if (!tray1) throw new Error('No rattling tray');
+  const movingAt = tray1.position.clone().setY(1.0);
+  const aimNow = jamCatches(movingAt);
+  run(0.5);
+  const aimLater = jamCatches(movingAt);
   runUntil(() => gameState().jam?.phase === 'jammed');
   run(1.2);
+  // Stopped, the cane is a fixed target: on it counts, 2 m off doesn't
+  const tray2 = jamTarget();
+  if (!tray2) throw new Error('No jammed tray');
+  const stillAt = tray2.position.clone().setY(1.0);
+  const onCane = jamCatches(stillAt), offCane = jamCatches(stillAt.clone().setX(stillAt.x + 2));
   const loopWhileJammed = settings.loop, banner = $('banner').hidden !== true;
   const hitsCounted = [hitJam(), hitJam(), hitJam()];
   run(1.5);
-  r.jam = { warned, loopWhileJammed, banner, hitsCounted, loopAfter: settings.loop, fixed: gameState().jamsFixed.length, bannerAfter: $('banner').hidden !== true };
+  r.jam = { warned, aimNow, aimLater, onCane, offCane, loopWhileJammed, banner, hitsCounted, loopAfter: settings.loop, fixed: gameState().jamsFixed.length, bannerAfter: $('banner').hidden !== true };
 
   // Midnight: the end card shows the score and a line to share
   runUntil(() => false);

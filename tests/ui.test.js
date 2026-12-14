@@ -89,6 +89,8 @@ test('a snowball while the tray only rattles stops the jam before it happens', {
 
 test('a tray jam rattles first, stops the loop, and three snowballs get it going again', { skip }, () => {
   assert.ok(r.jam.warned, 'a warning before the jam');
+  assert.ok(r.jam.aimNow && !r.jam.aimLater, 'the rattling tray moves on: aim ahead of it');
+  assert.ok(r.jam.onCane && !r.jam.offCane, 'once stopped, only the cane counts');
   assert.equal(r.jam.loopWhileJammed, 0, 'the loop stands still');
   assert.ok(r.jam.banner, 'the banner stays up while it is jammed');
   assert.deepEqual(r.jam.hitsCounted, [true, true, true]);
