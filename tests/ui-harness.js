@@ -23,6 +23,7 @@
  * @property {PauseView} tabHidden
  * @property {PauseView} resumedEsc
  * @property {Console} after22
+ * @property {{ opened: boolean, fragile: boolean, broke: boolean, missedBy: number, broken: number, streak: number, endedAt: string, state: string }} smash
  * @property {{ warned: boolean, aimNow: boolean, aimLater: boolean, onCane: boolean, offCane: boolean, loopWhileJammed: number, banner: boolean, hitsCounted: boolean[], loopAfter: number, fixed: number, bannerAfter: boolean }} jam
  * @property {{ endHidden: boolean, points: string, share: string, rows: number, best: string, badges: number, badgeNote: string } & Console} end
  * @property {string[]} errors
@@ -45,7 +46,9 @@ try {
   await import('../js/main.js');
   const { step } = await import('../js/simulation.js');
   const { refreshUI, tickGame, isPaused } = await import('../js/ui.js');
-  const { gameState, codingQueue, sleighOf, hitJam } = await import('../js/game.js');
+  const { gameState, codingQueue, sleighOf, hitJam, breakPresent } = await import('../js/game.js');
+  const surprise = await import('../js/surprise.js');
+  const { allParcels } = await import('../js/parcels.js');
   const { settings } = await import('../js/state.js');
   const { jamTarget, jamCatches } = await import('../js/jam.js');
 
@@ -161,6 +164,20 @@ try {
   const loopWhileJammed = settings.loop, banner = $('banner').hidden !== true;
   const hitsCounted = [hitJam(), hitJam(), hitJam()];
   run(1.5);
+  // A snowball on a present: the surprise; once it has closed again, a second one breaks it and
+  // it goes to the dump chute, counted as missed
+  runUntil(() => allParcels().some(p => p.kind === 'present' && p.spec && p.state === 'carrier' && !p.noRead && !p.missed && surprise.canOpen(p)));
+  const gift = /** @type {import('../js/parcels.js').Parcel} */ (allParcels().find(p => p.kind === 'present' && p.spec && p.state === 'carrier' && !p.noRead && !p.missed && surprise.canOpen(p)));
+  surprise.openPresent(gift, false);
+  const opened = !surprise.canOpen(gift);
+  for (let i = 0; i < 120; i++) surprise.updateSurprises(1 / 60); // the lid closes (the animation runs outside the game loop)
+  const fragile = surprise.isOpened(gift);
+  const missedBefore = gameState().score.missed;
+  const broke = breakPresent(gift);
+  if (broke) surprise.breakPresent(gift);
+  const afterBreak = gameState();
+  runUntil(() => gift.state !== 'carrier' && gift.state !== 'inducting' && gift.state !== 'belt');
+  r.smash = { opened, fragile, broke, missedBy: afterBreak.score.missed - missedBefore, broken: afterBreak.broken, streak: afterBreak.streak, endedAt: gift.dest, state: gift.state };
   r.jam = { warned, aimNow, aimLater, onCane, offCane, loopWhileJammed, banner, hitsCounted, loopAfter: settings.loop, fixed: gameState().jamsFixed.length, bannerAfter: $('banner').hidden !== true };
 
   // Midnight: the end card shows the score and a line to share

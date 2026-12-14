@@ -7,12 +7,12 @@ import { canvas, camera, scene, drawing } from './scene.js';
 import { elfHit, updateElf, hideElf } from './elf.js';
 import { throwSnowball, updateSnow } from './snow.js';
 import { jamHit, jamPoint, jamTarget, jamCatches, updateJam } from './jam.js';
-import { canOpen, openPresent, updateSurprises } from './surprise.js';
+import { canOpen, isOpened, openPresent, breakPresent as smashPresent, updateSurprises } from './surprise.js';
 import { updateFx } from './fx.js';
 import { settings } from './state.js';
 import { allParcels } from './parcels.js';
 import { isWaitingToMerge, onInfeed } from './infeed.js';
-import { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, catchElf, hitJam } from './game.js';
+import { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, catchElf, hitJam, breakPresent } from './game.js';
 import { REGIONS, routeAt, newSeed, noReadChance, SCORE, JAM_HITS } from './wave.js';
 import { play, unlockAudio, isMuted, setMuted, isMusicOn, setMusicOn, startMusic, stopMusic } from './sfx.js';
 import { player, setPlayer, fetchRanking, postScore } from './leaderboard.js';
@@ -372,7 +372,8 @@ function showEnd() {
     + `<tr class="sub-row"><td colspan="3">Also: ${s.noReads} no-reads (${s.coded} coded by hand), ${s.coal} coal, ${s.ponies} ${s.ponies === 1 ? 'pony' : 'ponies'}`
     + (st.jamsFixed.length ? `, ${st.jamsFixed.length} ${st.jamsFixed.length === 1 ? 'jam' : 'jams'} fixed in ${(st.jamsFixed.reduce((a, b) => a + b, 0) / st.jamsFixed.length).toFixed(1)} s${st.jamsFixed.length > 1 ? ' on average' : ''}` : '')
     + (st.jamsPrevented ? `, ${st.jamsPrevented} ${st.jamsPrevented === 1 ? 'jam' : 'jams'} caught early` : '')
-    + (st.jamsAuto ? `, ${st.jamsAuto} freed by the elves` : '') + '</td></tr>';
+    + (st.jamsAuto ? `, ${st.jamsAuto} freed by the elves` : '')
+    + (st.broken ? `, ${st.broken} ${st.broken === 1 ? 'present' : 'presents'} broken by snowballs (counted as missed)` : '') + '</td></tr>';
   $('endBest').textContent = before == null ? 'Your first shift.'
     : pts > before ? 'Your best was ' + before + '.' : 'Your best so far: ' + before + '.';
   $('endNewBest').hidden = !(before != null && pts > before);
@@ -664,7 +665,7 @@ function presentNear() {
   const px = (ndc.x + 1) / 2 * r.width, py = (1 - ndc.y) / 2 * r.height;
   let best = null, bestD = NEAR_PX;
   for (const p of allParcels()) {
-    if (!canOpen(p) || !['belt', 'inducting', 'carrier', 'chute', 'bin'].includes(p.state)) continue;
+    if (!(canOpen(p) || isOpened(p)) || !['belt', 'inducting', 'carrier', 'chute', 'bin'].includes(p.state)) continue;
     p.mesh.getWorldPosition(proj);
     proj.y += p.h / 2;
     proj.project(camera);
@@ -765,9 +766,16 @@ function bindPointer() {
       // A wrapped present: it pops open with a toy inside when the snowball lands (only for fun: no points)
       let o = /** @type {THREE.Object3D | null} */ (hit.object);
       while (o && !o.userData.parcel) o = o.parent;
-      const present = (o && canOpen(/** @type {Parcel} */ (o.userData.parcel)) ? /** @type {Parcel} */ (o.userData.parcel) : null) || presentNear();
-      if (present && canOpen(present)) {
-        throwSnowball(hit.point, normal, () => { if (jamTarget() && landsOnJam(hit.point)()) return true; openPresent(present); play('boing'); return true; }, present.mesh, present.h / 2);
+      const direct = o ? /** @type {Parcel} */ (o.userData.parcel) : null;
+      const present = (direct && (canOpen(direct) || isOpened(direct)) ? direct : null) || presentNear();
+      if (present && (canOpen(present) || isOpened(present))) {
+        throwSnowball(hit.point, normal, () => {
+          if (jamTarget() && landsOnJam(hit.point)()) return true;
+          // First hit: the surprise. Another one, once it's closed again: it breaks (if it's still on the belt or the loop)
+          if (canOpen(present)) { openPresent(present); play('boing'); }
+          else if (isOpened(present) && breakPresent(present)) smashPresent(present);
+          return true;
+        }, present.mesh, present.h / 2);
         return;
       }
       // Aimed ahead of a moving jammed tray, it can still catch the cane when it lands

@@ -75,8 +75,11 @@ Windows are fixed; the exact moment within a window is random per shift.
 A snowball on a wrapped present pops its lid off: a teddy bear, rubber duck or toy car springs up
 with confetti, then ducks back in and the lid shuts. The first one opened always fires a confetti
 firework high into the air, so everyone discovers it; after that about one in four does. Only for fun: no points, and the present is
-sorted as usual. On purpose without a penalty, because missed throws at jams and the elf often land
-on presents.
+sorted as usual. The first hit is on purpose without a penalty, because missed throws at jams and the elf
+often land on presents. An opened present keeps a crooked lid and no bow; a second hit, any time
+later, breaks it (a deliberate choice, never an accident): it turns into a DAMAGED box, goes to
+the dump chute, counts as missed (−10, so the server check is unchanged) and breaks the streak.
+Only on the belt or the loop. The end card lists broken presents.
 
 ### Tray jams (`js/jam.js`, `runJam` in `js/game.js`)
 

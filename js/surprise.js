@@ -1,6 +1,7 @@
 // A snowball on a present: the lid pops off, a toy springs up with a puff of confetti, then ducks
-// back in and the lid snaps shut. Only for the eye: the present carries on and is sorted as usual,
-// and the score doesn't change.
+// back in and the lid snaps shut, a little crooked and without its bow. That first hit is only for
+// the eye. A present that has been opened is fragile: another hit breaks it (game.js sends it to
+// the dump chute; here it turns into a battered, taped-up box).
 import * as THREE from 'three';
 import { burst, confetti } from './fx.js';
 import { play } from './sfx.js';
@@ -11,7 +12,7 @@ const LEN = 1.7; // seconds, start to lid shut
 /** The first present opened (in a page visit) always fires a confetti firework, so everyone finds out it
  * exists; after that about one in this many does */
 const FIREWORK_ODDS = 4;
-let opened = 0;
+let openedCount = 0;
 const CONFETTI = [0xc4202f, 0xe8b830, 0x1e7a46, 0xffffff, 0x2a6fd6, 0xff6fb5, 0x9b5de5];
 
 /** @param {number} c @param {object} [o] */
@@ -78,13 +79,18 @@ const TOYS = [
 /** @type {Opening[]} */
 const open = [];
 
-/** Can this be opened? Wrapped presents only (not coal, ponies or plain cartons), one surprise at a time each @param {Parcel} p */
-export const canOpen = p => p.kind === 'present' && !!p.spec && p.state !== 'collected' && !open.some(o => o.p === p);
+/** Presents that have been opened once (they keep a crooked lid and no bow) */
+const opened = new WeakSet();
+/** Can this be opened? Wrapped presents only (not coal, ponies or plain cartons), once each @param {Parcel} p */
+export const canOpen = p => p.kind === 'present' && !!p.spec && p.state !== 'collected' && !opened.has(p) && !open.some(o => o.p === p);
+/** Has this present been opened and closed again, so another hit would break it? @param {Parcel} p */
+export const isOpened = p => opened.has(p) && !open.some(o => o.p === p) && !damaged.has(p);
 
 /** Pops the present open; now and then with a firework (firework forces it, for checks) @param {Parcel} p @param {boolean} [firework] */
-export function openPresent(p, firework = opened === 0 || Math.random() < 1 / FIREWORK_ODDS) {
+export function openPresent(p, firework = openedCount === 0 || Math.random() < 1 / FIREWORK_ODDS) {
   if (!canOpen(p)) return;
-  opened++;
+  openedCount++;
+  opened.add(p);
   const mats = /** @type {THREE.Material[]} */ (p.mesh.material);
   const g = new THREE.Group();
   p.mesh.add(g);
@@ -118,6 +124,7 @@ const ease = (/** @type {number} */ k) => 1 - Math.pow(1 - Math.min(1, Math.max(
 
 /** Lid up, toy up with a wobble, hold, toy down, lid shut @param {number} dt */
 export function updateSurprises(dt) {
+  updateTumbling(dt);
   for (const o of open.slice()) {
     const before = o.t;
     o.t += dt;
@@ -147,10 +154,65 @@ export function updateSurprises(dt) {
     o.toy.rotation.y = Math.sin(t * 9) * 0.35 * (1 - down);
     o.cover.visible = t < 1.5;
     if (t >= LEN || o.p.state === 'collected') {
-      // Back to a closed present: the bow goes back on top
-      if (o.bow) { o.p.mesh.add(o.bow); o.bow.position.set(0, h / 2, 0); }
-      o.p.mesh.remove(o.g);
+      // Closed again, but you can tell: the lid sits a little crooked and the bow is gone
+      if (o.bow) o.bow.parent?.remove(o.bow);
+      o.g.remove(o.toy); o.g.remove(o.cover);
+      o.lid.position.set(0, h / 2 + 0.03, 0);
+      o.lid.rotation.set(0, 0.12 * Math.sign(o.spin || 1), 0.1 * Math.sign(o.spin || 1));
       open.splice(open.indexOf(o), 1);
     }
+  }
+}
+
+// ---------- Broken: a battered box with tape and a DAMAGED stamp ----------
+const damaged = new WeakSet();
+const damagedMat = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+  x.fillStyle = '#a77c4f'; x.fillRect(0, 0, 128, 128);
+  x.fillStyle = 'rgba(60, 35, 15, 0.35)'; // dents and scuffs
+  for (let i = 0; i < 14; i++) { x.beginPath(); x.ellipse(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 10, 2 + Math.random() * 5, Math.random() * 3, 0, Math.PI * 2); x.fill(); }
+  x.fillStyle = 'rgba(235, 225, 190, 0.85)'; // tape
+  x.save(); x.translate(64, 64); x.rotate(-0.5); x.fillRect(-80, -9, 160, 18); x.rotate(1.1); x.fillRect(-80, -8, 160, 16); x.restore();
+  x.strokeStyle = '#c4202f'; x.lineWidth = 4; x.strokeRect(14, 44, 100, 40);
+  x.fillStyle = '#c4202f'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = 'bold 26px "Barlow Condensed", "Arial Narrow", sans-serif'; x.fillText('DAMAGED', 64, 65);
+  const t = new THREE.CanvasTexture(c);
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 });
+})();
+
+/** @type {{ toy: THREE.Group, v: THREE.Vector3, spin: THREE.Vector3, t: number }[]} */
+const tumbling = [];
+
+/** The present breaks: paper flies, the toy tumbles out, and what's left is a battered box @param {Parcel} p */
+export function breakPresent(p) {
+  if (damaged.has(p)) return;
+  damaged.add(p);
+  // Off with the lid (and whatever else the surprise left on it)
+  for (const c of p.mesh.children.slice()) if (c.name !== 'elf') p.mesh.remove(c);
+  p.mesh.material = [damagedMat, damagedMat, damagedMat, damagedMat, damagedMat, damagedMat];
+  p.mesh.rotation.z = 0.06;
+  const at = new THREE.Vector3();
+  p.mesh.getWorldPosition(at);
+  at.y += p.h / 2;
+  // Torn wrapping paper, in the present's own colours as far as we know them, plus cardboard bits
+  confetti(at, [0xc4202f, 0x1e7a46, 0xe8b830, 0xffffff, 0xa77c4f, 0x8a5a2b], 70, 3);
+  // The toy tumbles out and away
+  const toy = TOYS[Math.floor(Math.random() * TOYS.length)]();
+  toy.position.copy(at);
+  p.mesh.parent?.add(toy);
+  tumbling.push({ toy, v: new THREE.Vector3((Math.random() - 0.5) * 2, 3.2, 1.6), spin: new THREE.Vector3(6, 4, 3), t: 0 });
+}
+
+/** @param {number} dt */
+function updateTumbling(dt) {
+  for (const b of tumbling.slice()) {
+    b.t += dt;
+    b.v.y -= 9.8 * dt;
+    b.toy.position.addScaledVector(b.v, dt);
+    b.toy.rotation.x += b.spin.x * dt; b.toy.rotation.y += b.spin.y * dt; b.toy.rotation.z += b.spin.z * dt;
+    if (b.toy.position.y < 0) { b.toy.position.y = 0; b.v.set(0, 0, 0); b.spin.set(0, 0, 0); }
+    if (b.t > 3) { b.toy.parent?.remove(b.toy); tumbling.splice(tumbling.indexOf(b), 1); }
   }
 }

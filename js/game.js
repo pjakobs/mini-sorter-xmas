@@ -60,6 +60,8 @@ const g = {
   jamsAuto: 0,
   /** Jams knocked out during the warning, before they stopped the loop */
   jamsPrevented: 0,
+  /** Presents broken by a second snowball (counted as missed too) */
+  broken: 0,
   streak: 0,
   /** @type {Incident[]} */
   incidents: [],
@@ -419,6 +421,24 @@ function endJam(popped) {
   if (popped) setTimeout(() => emit({ tone: 'good', sound: 'whir' }), 250);
 }
 /**
+ * A second snowball on a present that was already opened: it breaks. It goes to the dump chute
+ * like a missed present, counts as missed (−10) and breaks the streak. Only while it's still on
+ * the belt or the loop. Returns whether it broke.
+ * @param {import('./parcels.js').Parcel} p
+ */
+export function breakPresent(p) {
+  if (g.phase !== 'playing' || !p.spec || p.spec.kind !== 'present' || p.missed || p.dest === 'X') return false;
+  if (!['belt', 'inducting', 'carrier'].includes(p.state)) return false;
+  p.missed = true; p.dest = 'X'; p.noRead = false;
+  g.score.missed++; g.broken++;
+  const lost = g.streak;
+  g.streak = 0;
+  emit({ tone: 'bad', sound: 'buzz', streakBroken: streakMultiplier(lost) > 1 ? lost : undefined,
+    float: { at: p.mesh.position, follow: p.mesh, text: '💥 Damaged: to the dump chute', label: true } });
+  return true;
+}
+
+/**
  * A snowball landed on the tray. While it only rattles, one is enough: the jam never happens.
  * Once jammed it takes JAM_HITS. Returns whether it counted.
  */
@@ -545,7 +565,7 @@ export function gameState() {
     coding: { ...g.coding },
     avgSpeed: avgSpeed(), speedMultiplier: speedMultiplier(avgSpeed()),
     jam: g.jam ? { phase: g.jam.phase, hits: g.jam.hits, tray: g.jam.c.i + 1 } : null,
-    jamsFixed: g.jamsFixed.slice(), jamsAuto: g.jamsAuto, jamsPrevented: g.jamsPrevented,
+    jamsFixed: g.jamsFixed.slice(), jamsAuto: g.jamsAuto, jamsPrevented: g.jamsPrevented, broken: g.broken,
     achievements: earned(g.score, g.coding),
     streak: g.streak,
     multiplier: streakMultiplier(g.streak + 1),

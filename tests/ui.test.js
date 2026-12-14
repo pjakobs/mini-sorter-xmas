@@ -99,6 +99,16 @@ test('a tray jam rattles first, stops the loop, and three snowballs get it going
   assert.ok(!r.jam.bannerAfter, 'the banner is gone');
 });
 
+test('a snowball opens a present; a second one, once it has closed, breaks it and sends it to the dump chute', { skip }, () => {
+  assert.ok(r.smash.opened && r.smash.fragile, 'opened, then closed again and fragile');
+  assert.ok(r.smash.broke);
+  assert.equal(r.smash.missedBy, 1, 'counted as missed');
+  assert.equal(r.smash.broken, 1);
+  assert.equal(r.smash.streak, 0, 'the streak is broken');
+  assert.equal(r.smash.endedAt, 'X');
+  assert.ok(['chute', 'bin', 'removing', 'collected'].includes(r.smash.state), 'it left the loop at the dump chute: ' + r.smash.state);
+});
+
 test('at midnight the end card shows the score breakdown and a line to share', { skip }, () => {
   assert.equal(r.end.endHidden, false);
   assert.equal(r.end.clock, '24:00');
