@@ -15,6 +15,8 @@ It is 18:00 on Christmas Eve and the sleighs leave at midnight. Presents arrive 
 - **The elf** shows up three times, riding a present on the loop. Click it within 9 s (it hops when it is about to leave) for a bonus; missing it costs nothing.
 - Coal for the naughty list and the odd pony go to the coal bunker by themselves.
 
+The start card only shows the goal and the keys; the game explains everything else the first time it happens (no-reads, coal, express presents, a full sleigh, the streak, the 22:00 cut-off, the elf).
+
 Points: delivered +10 (express +20 more), full sleigh +20, elf +15, wrong sleigh −20, missed −10, each lap −1, and the streak multiplier on top.
 
 Everyone gets the same presents, incidents and elves on the same day (all seeded with the date), so scores can be compared. The end card has a line to paste in the team chat. Best scores are kept in the browser. `?seed=20261224` plays another day's shift; `?go` starts straight away (Play again uses it).

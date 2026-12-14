@@ -158,16 +158,13 @@
   <div class="card">
     <p class="eyebrow">Christmas Eve · <span id="startDay">—</span></p>
     <h1>North Pole Sort Centre</h1>
-    <p class="lead">It is 18:00 and the sleighs leave at midnight. Get as many presents as you can onto the right sleigh. A shift takes 3 minutes.</p>
-    <ul class="rules">
-      <li><b>Left and right, like on screen.</b> The red sleigh on the left takes the Americas. The green one on the right takes Europe until 22:00, then Asia &amp; Oceania. Europe's presents that aren't on a sleigh by then miss Christmas.</li>
-      <li><b>Dispatch the sleighs</b> with <kbd>A</kbd> (left) and <kbd>D</kbd> (right). A full sleigh (9) earns a bonus, but while it is full or away, its presents go round again.</li>
-      <li><b>Code the no-reads.</b> Cocoa on a label means the scanner can't read it. Look at the city and send it left <kbd>←</kbd> or right <kbd>→</kbd>.</li>
-      <li><b>Keep your streak.</b> Right presents in a row count double after 5 and triple after 12. A wrong sleigh, a missed present or one that goes round again breaks it. Gold <b>express</b> presents score triple if their sleigh leaves within 45 s.</li>
-      <li><b>Expect trouble</b>, like a scanner reboot or a last-minute rush. And if you spot an elf, click it.</li>
-      <li><b>Choose your speed.</b> A faster sorter moves more presents but blurs more labels.</li>
-    </ul>
-    <p class="sub points">Delivered +10 · Express +20 more · Full sleigh +20 · Elf +15 · Wrong sleigh −20 · Missed −10 · Each lap −1</p>
+    <p class="lead">18:00, Christmas Eve. Get the presents onto the right sleigh before midnight. A shift takes 3 minutes.</p>
+    <div class="keys">
+      <span><kbd>A</kbd> <kbd>D</kbd></span><span>Send the left / right sleigh off</span>
+      <span><kbd>←</kbd> <kbd>→</kbd></span><span>Send an unreadable present left / right</span>
+      <span><kbd>click</kbd></span><span>Throw a snowball</span>
+    </div>
+    <p class="sub sides"><i class="dot b"></i> Left: the Americas &nbsp; <i class="dot a"></i> Right: Europe, after 22:00 Asia &amp; Oceania. The rest you'll learn as you play.</p>
     <button class="primary" id="startBtn">Start shift</button>
     <p class="sub" id="startBest"></p>
   </div>

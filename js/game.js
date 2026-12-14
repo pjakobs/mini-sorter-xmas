@@ -117,6 +117,7 @@ onInfeed('scanned', p => {
     return;
   }
   p.coded = 'scanner';
+  if (sp.express) tip('express', { msg: '⚡ A gold present is express: triple points if its sleigh leaves within 45 seconds. Dispatch early?', tone: 'good', sound: 'blip' });
 });
 onInfeed('measured', p => {
   if (!p.spec || g.phase === 'ready' || p.spec.kind !== 'pony') return;
@@ -179,6 +180,7 @@ function deliver(key, route, last) {
   g.streak = r.streak;
   g.score.bestStreak = Math.max(g.score.bestStreak, g.streak);
   const mult = streakMultiplier(g.streak);
+  if (mult > 1) tip('streak', { msg: '🔥 Streak ×' + mult + '! Right presents in a row count double (triple from 12). A wrong sleigh or a present going round breaks it.', tone: 'good' });
   emit({ tone: r.points >= 0 ? 'good' : 'bad', float: { at: sleighSpot(key), text: (r.points >= 0 ? '+' : '−') + Math.abs(r.points) + (mult > 1 && !r.wrong ? '  ×' + mult : '') } });
   const what = last ? 'The last sleigh to ' + regionName(route) : 'The ' + regionName(route) + ' sleigh';
   const parts = [r.right + ' delivered'];
@@ -268,6 +270,13 @@ export function updateGame(dt) {
   }
 
   runIncidents();
+  // One-off tips at the moment they matter
+  if (g.t >= 110 && g.t - dt < 110) emit({ msg: '⏰ 21:40: Europe’s last sleigh leaves at 22:00. Presents for Europe that aren’t on board by then miss Christmas.', tone: 'bad', sound: 'blip' });
+  for (const key of SLEIGHS) {
+    if (g.sleighs[key].mode === 'loading' && chuteInfo(key).bin.length >= CAP) {
+      tip('full', { msg: 'A sleigh is full! Send it off (A for the left one, D for the right) before presents start going round.', tone: 'info', sound: 'blip' });
+    }
+  }
 
   for (const key of SLEIGHS) {
     const sl = g.sleighs[key];

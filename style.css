@@ -258,6 +258,10 @@ button kbd { font-family: var(--font-mono); text-transform: none; letter-spacing
 .lead { margin: 0; font-size: 15px; line-height: 1.45; }
 .rules { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; }
 .card button.primary { font-size: 20px; padding: 11px; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; font-size: 15px; }
+.keys kbd { font-size: 15px; padding: 2px 9px; border-radius: 4px; border-bottom-width: 3px; background: #fff; }
+.sides { font-size: 13px; line-height: 1.5; }
+.sides .dot { margin-left: 2px; vertical-align: -1px; }
 .card .row button { flex: 1; }
 .breakdown { width: 100%; border-collapse: collapse; }
 .breakdown td { padding: 4px 0; border-top: 1px solid var(--line); }
