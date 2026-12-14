@@ -12,6 +12,7 @@ import { isWaitingToMerge, onInfeed } from './infeed.js';
 import { startShift, updateGame, gameState, dispatch, code, codingQueue, onGame, catchElf } from './game.js';
 import { REGIONS, routeAt, daySeed, noReadChance, SCORE } from './wave.js';
 import { play, unlockAudio, isMuted, setMuted, isMusicOn, setMusicOn, startMusic, stopMusic } from './sfx.js';
+import { player, setPlayer, fetchRanking, postScore } from './leaderboard.js';
 
 /** @typedef {import('./parcels.js').Parcel} Parcel */
 /** @typedef {import('./wave.js').Sleigh} Sleigh */
@@ -148,7 +149,7 @@ function bindControls() {
   window.addEventListener('pointerdown', unlockAudio);
   window.addEventListener('keydown', e => {
     unlockAudio();
-    if (e.target instanceof HTMLInputElement && !e.key.startsWith('Arrow')) return;
+    if (e.target instanceof HTMLInputElement && (e.target.type !== 'range' || !e.key.startsWith('Arrow'))) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // Left and right as on screen: the Americas sleigh (B) is on the left, sleigh A on the right
     const k = e.key.toLowerCase();
@@ -183,6 +184,13 @@ function bindCards() {
   const b = loadBest(), today = b.day[String(SEED)];
   $('startBest').textContent = today != null ? 'Your best today: ' + today + ' points' : Number.isFinite(b.all) ? 'Your best so far: ' + b.all + ' points' : 'Everyone gets the same presents today. Compare scores at the coffee machine.';
   $('startBtn').addEventListener('click', begin);
+  fetchRanking(SEED).then(r => {
+    const top = r.top[0];
+    if (!top) return;
+    $('startLeader').textContent = '🏆 Today’s best: ' + top.name + (top.team ? ' (' + top.team + ')' : '') + ' with ' + top.points.toLocaleString('en-US') + ' points · ' + r.players + (r.players === 1 ? ' player' : ' players') + ' so far';
+    $('startLeader').hidden = false;
+  }).catch(() => { /* no leaderboard here: just the personal best */ });
+  bindBoard();
   $('againBtn').addEventListener('click', () => {
     const u = new URL(location.href);
     u.searchParams.set('go', '1');
@@ -192,6 +200,62 @@ function bindCards() {
     try { await navigator.clipboard.writeText($('shareText').textContent || ''); $('copyBtn').textContent = 'Copied ✓'; }
     catch { $('copyBtn').textContent = 'Select the text and copy it'; }
   });
+}
+
+// ---------- Daily leaderboard (end card) ----------
+let shareBase = '', shareUrl = '';
+/** @type {{ points: number, score: Record<string, number> } | null} */
+let finalScore = null;
+/** @param {string} extra */
+function setShare(extra) {
+  $('shareText').textContent = shareBase + (extra ? '\n' + extra : '') + '\n' + shareUrl;
+}
+function askName() {
+  const p = player();
+  $('boardName', HTMLInputElement).value = p.name;
+  $('boardTeam', HTMLInputElement).value = p.team;
+  $('boardForm').hidden = false;
+  $('boardChange').hidden = true;
+  $('boardMsg').textContent = '';
+  $('boardName').focus();
+}
+async function post() {
+  if (!finalScore) return;
+  $('boardForm').hidden = true;
+  $('boardMsg').textContent = 'Posting your score…';
+  try {
+    const r = await postScore(SEED, finalScore.points, finalScore.score);
+    renderBoard(r);
+    const me = r.me;
+    const p = player();
+    $('boardMsg').textContent = me ? 'As ' + p.name + (p.team ? ' (' + p.team + ')' : '') + ': your best today is #' + me.rank + ' of ' + r.players + '.' : '';
+    if (me) setShare('🏆 #' + me.rank + ' of ' + r.players + ' today');
+    $('boardChange').hidden = false;
+  } catch (err) {
+    $('boardMsg').textContent = (err instanceof Error ? err.message : 'The leaderboard is not available') + '.';
+    if (/name/i.test($('boardMsg').textContent || '')) askName();
+  }
+}
+/** @param {import('./leaderboard.js').Ranking} r */
+function renderBoard(r) {
+  /** @param {import('./leaderboard.js').Row} x */
+  const row = x => `<tr class="${x.me ? 'me' : ''}"><td class="r">${x.rank}</td><td>${esc(x.name)}</td><td class="t">${esc(x.team)}</td><td class="p">${x.points.toLocaleString('en-US')}</td></tr>`;
+  let html = r.top.map(row).join('');
+  if (r.me && r.me.rank > r.top.length) html += '<tr class="gap"><td colspan="4">⋯</td></tr>' + row(r.me);
+  $('boardRows').innerHTML = html;
+  $('boardTeams').innerHTML = r.teams.length
+    ? 'Teams, by their best player: ' + r.teams.map((t, i) => `<b>${i + 1}. ${esc(t.team)}</b> ${t.best.toLocaleString('en-US')} (${t.players})`).join(' · ')
+    : '';
+}
+function bindBoard() {
+  $('boardForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('boardName', HTMLInputElement).value.trim();
+    if (!name) return;
+    setPlayer(name.slice(0, 20), $('boardTeam', HTMLInputElement).value.trim().slice(0, 20));
+    post();
+  });
+  $('boardChange').addEventListener('click', askName);
 }
 
 let ended = false;
@@ -223,9 +287,13 @@ function showEnd() {
   $('endBest').textContent = before.today == null ? 'First shift today.'
     : pts > before.today ? 'New best for today! (was ' + before.today + ')' : 'Your best today: ' + before.today;
   const url = location.origin + location.pathname;
-  $('shareText').textContent = `🎄 North Pole Sort Centre · ${DAY} · ${pts} pts\n`
-    + `🛷 ${s.delivered} delivered · ❌ ${s.wrong} wrong · ⏰ ${s.missed} missed · 🔥 ${s.bestStreak} streak · 🧝 ${s.elves}/${s.elvesSeen}\n${url}`;
+  shareBase = `🎄 North Pole Sort Centre · ${DAY} · ${pts} pts\n`
+    + `🛷 ${s.delivered} delivered · ❌ ${s.wrong} wrong · ⏰ ${s.missed} missed · 🔥 ${s.bestStreak} streak · 🧝 ${s.elves}/${s.elvesSeen}`;
+  shareUrl = url;
+  setShare('');
   $('endCard').hidden = false;
+  finalScore = { points: pts, score: s };
+  if (player().name) post(); else askName();
 }
 
 // ---------- Present information panel ----------

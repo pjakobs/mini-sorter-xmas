@@ -248,6 +248,27 @@ button kbd { font-family: var(--font-mono); text-transform: none; letter-spacing
 .float.bad { color: #ff6b6b; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
 
 /* ---------- Start and end cards ---------- */
+.card.wide { width: min(900px, 100%); }
+.end-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+@media (max-width: 760px) { .end-cols { grid-template-columns: 1fr; } }
+.end-score { display: flex; flex-direction: column; gap: 10px; }
+.board { display: flex; flex-direction: column; gap: 8px; border-top: none; padding: 0; }
+.board h2 { font-size: 15px; color: var(--ink); }
+.board form { display: flex; flex-direction: column; gap: 6px; }
+.board input { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.board input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.ranking { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ranking td { padding: 4px 4px; border-top: 1px solid var(--line); }
+.ranking td.r { width: 2.2em; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+.ranking td.t { color: var(--muted); font-size: 12px; }
+.ranking td.p { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ranking tr.me td { background: rgba(232, 184, 48, 0.25); font-weight: 600; }
+.ranking tr.gap td { color: var(--muted); text-align: center; border-top: none; padding: 0; }
+.teams { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.teams b { color: var(--ink); }
+button.linkish { border: none; background: none; padding: 0; color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 12px; align-self: flex-start; }
+.leader { color: var(--ink); font-weight: 600; }
+/* ---------- (cards) ---------- */
 .overlay { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; background: rgba(8, 16, 28, 0.55); backdrop-filter: blur(2px); }
 .card {
   width: min(520px, 100%); max-height: calc(100% - 16px); overflow-y: auto; box-sizing: border-box;

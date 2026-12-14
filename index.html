@@ -168,16 +168,34 @@
     <p class="sub sides"><i class="dot b"></i> Left: the Americas &nbsp; <i class="dot a"></i> Right: Europe, after 22:00 Asia &amp; Oceania. The rest you'll learn as you play.</p>
     <button class="primary" id="startBtn">Start shift</button>
     <p class="sub" id="startBest"></p>
+    <p class="sub leader" id="startLeader" hidden></p>
   </div>
 </div>
 
 <div class="overlay" id="endCard" hidden>
-  <div class="card">
-    <p class="eyebrow">Shift over · <span id="endDay">—</span></p>
-    <h1><span id="endPoints">0</span> points</h1>
-    <p class="lead" id="endVerdict"></p>
-    <table class="breakdown"><tbody id="endRows"></tbody></table>
-    <p class="sub" id="endBest"></p>
+  <div class="card wide">
+    <div class="end-cols">
+      <div class="end-score">
+        <p class="eyebrow">Shift over · <span id="endDay">—</span></p>
+        <h1><span id="endPoints">0</span> points</h1>
+        <p class="lead" id="endVerdict"></p>
+        <table class="breakdown"><tbody id="endRows"></tbody></table>
+        <p class="sub" id="endBest"></p>
+      </div>
+      <section class="board" id="board">
+        <h2>Today’s leaderboard</h2>
+        <form id="boardForm" hidden>
+          <p class="sub">Put your score on today’s board. Your name and team are remembered in this browser.</p>
+          <input id="boardName" maxlength="20" placeholder="Your name" autocomplete="nickname" required>
+          <input id="boardTeam" maxlength="20" placeholder="Team (optional)">
+          <button class="primary" type="submit">Post my score</button>
+        </form>
+        <p class="sub" id="boardMsg"></p>
+        <table class="ranking"><tbody id="boardRows"></tbody></table>
+        <div class="teams" id="boardTeams"></div>
+        <button class="linkish" id="boardChange" hidden>Not you? Change name or team</button>
+      </section>
+    </div>
     <pre class="share" id="shareText"></pre>
     <div class="row">
       <button id="copyBtn">Copy result</button>

@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { skip, startServer, stopServer, runPage } from './browser.js';
+import { validate } from '../api/_board.js';
 
 before(startServer);
 after(stopServer);
@@ -18,6 +19,9 @@ function allAccountedFor(r) {
   const s = r.end.score;
   assert.equal(s.delivered + s.wrong + s.missed + s.coal + s.ponies, r.wave, JSON.stringify(s));
   assert.equal(r.left, 0, 'nothing left on the sorter');
+  // And the leaderboard server accepts this real result for its day
+  const v = validate({ day: 20261224, points: r.end.points, score: s, playerId: 'testplayer1', name: 'Test', team: '' }, new Date(Date.UTC(2026, 11, 24, 12)));
+  assert.ok(v.ok, 'leaderboard refuses a real shift: ' + (v.ok ? '' : v.error));
 }
 
 /** @type {GameResults['good']} */

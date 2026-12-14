@@ -19,7 +19,9 @@ The start card only shows the goal and the keys; the game explains everything el
 
 Points: delivered +10 (express +20 more), full sleigh +20, elf +15, wrong sleigh −20, missed −10, each lap −1, and the streak multiplier on top.
 
-Everyone gets the same presents, incidents and elves on the same day (all seeded with the date), so scores can be compared. The end card has a line to paste in the team chat. Best scores are kept in the browser. `?seed=20261224` plays another day's shift; `?go` starts straight away (Play again uses it).
+Everyone gets the same presents, incidents and elves on the same day (all seeded with the date), so scores can be compared.
+
+**Daily leaderboard.** At the end of a shift you put your score on today's board with a name and an optional team (remembered in the browser; asked once). The end card shows today's top 10, where you stand, and the teams ranked by their best player; the start card shows today's leader. Each player counts with their best score of the day. The server checks every score against the day's shift (counts that can't happen, points that don't add up) before saving it. Names and teams are visible to anyone with the link. The end card also has a line to paste in the team chat, including your rank. `?seed=20261224` plays another day's shift; `?go` starts straight away (Play again uses it).
 
 ## Run
 
@@ -29,7 +31,11 @@ The page uses JavaScript modules, which browsers don't load from a file opened d
 npx serve          # or: python3 -m http.server
 ```
 
-Then open the address it prints. It needs an internet connection to load Three.js from a CDN. There is no build step.
+Then open the address it prints. It needs an internet connection to load Three.js from a CDN. There is no build step. Locally the leaderboard isn't there (it needs the server function on Vercel); the game says so and works without it.
+
+## Deploy
+
+The repository is linked to the Vercel project `mini-sorter-xmas`: every push to `main` deploys to https://mini-sorter-xmas.vercel.app. Scores are kept in the Vercel Blob store `mini-sorter-xmas-scores`, one small file per score (`scores/<day>/…`); Vercel sets `BLOB_READ_WRITE_TOKEN` for the server function.
 
 ## Test
 
@@ -44,9 +50,10 @@ which are only used for checking. Needs Node 22 or newer.
 
 - The type check uses the JSDoc type comments in the code and the settings in `tsconfig.json`
   (`checkJs`, `strict`). Nothing is compiled: the browser and Vercel serve the `.js` files as they are.
+- `tests/board.test.js` checks the leaderboard's server logic (validating scores, ranking players and teams, saving and reading back) with an in-memory store.
 - `tests/layout.test.js` checks the loop geometry and `tests/wave.test.js` the game rules (clock, routes, points and streaks, the seeded wave and incidents), both in Node.
 - `tests/sim.test.js` runs sorter scenarios from `tests/sim.html` in headless Chrome: parcels pass all three infeed stations and reach the right chute, a closed chute makes parcels go round again, a full bin stops taking parcels, and nothing moves onto the loop when the sorter is stopped.
-- `tests/game.test.js` plays whole shifts in `tests/game.html` with a scripted player: a careful one, nobody at the console, one who codes every no-read wrong, and one at top speed. It checks the score and that every present is accounted for.
+- `tests/game.test.js` plays whole shifts in `tests/game.html` with a scripted player: a careful one, nobody at the console, one who codes every no-read wrong, and one at top speed. It checks the score, that every present is accounted for, and that the leaderboard server accepts each real result.
 - `tests/ui.test.js` loads the real page in `tests/ui.html` and plays it with the buttons and keys: start, speed, dispatch, the coding desk, the 22:00 switch and the end card.
 
 The browser tests share `tests/browser.js`, which serves the project and runs Chrome. They need Chrome (set `CHROME_PATH` if it isn't in the usual place; without Chrome they are skipped) and an internet connection for Three.js.
@@ -76,6 +83,9 @@ GitHub runs `npm test` on every push and pull request (`.github/workflows/test.y
 | `js/music.js` | The background ambience: slow chords, chimes and distant sleigh bells, with a room reverb |
 | `js/simulation.js` | One simulation step, shared by the animation loop and the tests |
 | `js/main.js` | Startup and the animation loop |
+| `js/leaderboard.js` | The browser side of the leaderboard: player id, name and team, posting a score, fetching the ranking |
+| `api/scores.js` | Server function `/api/scores` on Vercel: GET the day's ranking, POST a score (Vercel Blob) |
+| `api/_board.js` | The leaderboard's logic: checking a score against the day's shift, the ranking, file names |
 | `tests/` | `npm test` (not deployed; see `.vercelignore`) |
 
 Each module keeps its own data private and offers a few functions instead; the main ones are named above.
