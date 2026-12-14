@@ -22,7 +22,7 @@
  * @property {PauseView} tabHidden
  * @property {PauseView} resumedEsc
  * @property {Console} after22
- * @property {{ endHidden: boolean, points: string, share: string, rows: number, best: string } & Console} end
+ * @property {{ endHidden: boolean, points: string, share: string, rows: number, best: string, badges: number, badgeNote: string } & Console} end
  * @property {string[]} errors
  */
 
@@ -31,7 +31,7 @@ const out = /** @type {HTMLElement} */ (document.getElementById('result'));
 const report = obj => { out.textContent = JSON.stringify(obj); };
 
 try {
-  try { localStorage.removeItem('nps-best'); } catch { /* ignore */ }
+  try { localStorage.removeItem('nps-best'); localStorage.removeItem('nps-badges'); } catch { /* ignore */ }
   const html = await (await fetch('../index.html')).text();
   const page = new DOMParser().parseFromString(html, 'text/html');
   page.querySelectorAll('script').forEach(s => s.remove());
@@ -133,7 +133,7 @@ try {
   // Midnight: the end card shows the score and a line to share
   runUntil(() => false);
   run(3);
-  r.end = { endHidden: $('endCard').hidden === true, points: text('endPoints'), share: text('shareText'), rows: $('endRows').children.length, best: text('endBest'), ...panel() };
+  r.end = { endHidden: $('endCard').hidden === true, points: text('endPoints'), share: text('shareText'), rows: $('endRows').children.length, best: text('endBest'), badges: $('endBadges').children.length, badgeNote: text('endBadgeNote'), ...panel() };
 
   r.errors = errors;
   report({ ok: true, result: /** @type {UiResult} every field is set above */ (r) });

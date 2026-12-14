@@ -8,6 +8,7 @@ import { settings } from './state.js';
 import { allParcels } from './parcels.js';
 import { onRefused, chuteInfo, setChuteOpen, sortStats, takeBin, binParcels, launchSleigh, setChuteSign, sleighGroup, sleighSpot } from './sorter.js';
 import { onInfeed } from './infeed.js';
+import { earned } from './achievements.js';
 import { requestPick, robotStatus, robotTurret } from './robot.js';
 import { showElf, hideElf, elfShown, ELF_ON_SLEIGH } from './elf.js';
 import { SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, OUTAGE_SECS, SCORE, REGIONS, ROUTES, makeWave, makeIncidents, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, clockText } from './wave.js';
@@ -46,6 +47,8 @@ const g = {
   sack: [],
   score: { delivered: 0, express: 0, streakBonus: 0, wrong: 0, laps: 0, missed: 0, fullSleighs: 0, elves: 0, elvesSeen: 0,
     coal: 0, ponies: 0, noReads: 0, coded: 0, bestStreak: 0 },
+  /** For the Sharp eyes achievement (not part of the score) @type {import('./achievements.js').CodingRecord} */
+  coding: { codedWrong: 0, noReadLaps: 0 },
   streak: 0,
   /** @type {Incident[]} */
   incidents: [],
@@ -66,6 +69,7 @@ const g = {
   /** @type {Record<Sleigh, boolean>} sleighs that were full at the last step (for the blip) */
   full: { A: false, B: false },
 };
+/** @typedef {typeof g.score} Score what a shift counted; the end card and the server use it */
 
 /** @type {((e: GameEvent) => void)[]} */
 const listeners = [];
@@ -158,6 +162,10 @@ export function codingQueue() {
  */
 export function code(p, key) {
   if (!p.noRead || g.phase !== 'playing') return false;
+  // For Sharp eyes: was this a wrong guess, or did the present already pass its chute uncoded?
+  const to = routeAt(key, g.t).region;
+  if (p.spec && to !== p.spec.region && !(p.spec.alt && to === p.spec.alt.region)) g.coding.codedWrong++;
+  if (p.recirc > 0) g.coding.noReadLaps++;
   p.noRead = false; p.dest = key; p.coded = 'hand'; g.score.coded++;
   return true;
 }
@@ -437,6 +445,8 @@ export function gameState() {
     seed: g.seed,
     points: points(),
     score: { ...g.score },
+    coding: { ...g.coding },
+    achievements: earned(g.score, g.coding),
     streak: g.streak,
     multiplier: streakMultiplier(g.streak + 1),
     outage: g.t < g.outageUntil ? Math.ceil(g.outageUntil - g.t) : 0,

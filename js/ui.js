@@ -1,5 +1,6 @@
 // The game console (clock, score, sleighs, coding desk, speed), the present information panel,
 // the start and end cards, toasts, no-read markers in the 3D view and clicking in it.
+import { ACHIEVEMENTS } from './achievements.js';
 import * as THREE from 'three';
 import { N, PITCH } from './layout.js';
 import { canvas, camera, scene, drawing } from './scene.js';
@@ -76,6 +77,19 @@ function ageToasts(dt) {
 
 /** The streak that was just lost, and how long the HUD still shows it */
 let brokenStreak = 0, brokenLeft = 0;
+
+// ---------- Achievements earned (this browser only) ----------
+/** @returns {string[]} */
+function loadBadges() {
+  try { const v = JSON.parse(localStorage.getItem('nps-badges') || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; }
+  catch { return []; }
+}
+/** Stores the ids, without doubles, and returns them @param {string[]} ids */
+function saveBadges(ids) {
+  const all = ACHIEVEMENTS.map(a => a.id).filter(id => ids.includes(id));
+  try { localStorage.setItem('nps-badges', JSON.stringify(all)); } catch { /* storage unavailable */ }
+  return all;
+}
 
 // ---------- Best scores (this browser only) ----------
 /** Your best score in this browser, or null @returns {number | null} */
@@ -335,9 +349,19 @@ function showEnd() {
     + `<tr class="sub-row"><td colspan="3">Also: ${s.noReads} no-reads (${s.coded} coded by hand), ${s.coal} coal, ${s.ponies} ${s.ponies === 1 ? 'pony' : 'ponies'}</td></tr>`;
   $('endBest').textContent = before == null ? 'Your first shift.'
     : pts > before ? 'A new personal best! (was ' + before + ')' : 'Your best so far: ' + before;
+  // Achievements: this shift's light up (NEW! the first time), the others are grey with how to earn them
+  const had = loadBadges(), got = st.achievements, all = saveBadges([...had, ...got]);
+  $('endBadges').innerHTML = ACHIEVEMENTS.map(a => {
+    const on = got.includes(a.id), fresh = on && !had.includes(a.id);
+    return `<span class="badge${on ? ' on' : had.includes(a.id) ? ' had' : ''}" title="${esc(a.name + ': ' + a.how)}">`
+      + `<i>${a.icon}</i>${on ? `<b>${esc(a.name)}</b>` : ''}${fresh ? '<em>NEW!</em>' : ''}</span>`;
+  }).join('');
+  $('endBadgeNote').textContent = all.length + ' of ' + ACHIEVEMENTS.length + ' achievements earned'
+    + (all.length < ACHIEVEMENTS.length ? '. Hover a grey one to see how.' : '. All of them! 🎄');
   const url = location.origin + location.pathname;
   shareBase = `🎄 North Pole Sort Centre · ${pts} pts\n`
-    + `🛷 ${s.delivered} delivered · ❌ ${s.wrong} wrong · ⏰ ${s.missed} missed · 🔥 ${s.bestStreak} streak · 🧝 ${s.elves}/${s.elvesSeen}`;
+    + `🛷 ${s.delivered} delivered · ❌ ${s.wrong} wrong · ⏰ ${s.missed} missed · 🔥 ${s.bestStreak} streak · 🧝 ${s.elves}/${s.elvesSeen}`
+    + (got.length ? '\n' + ACHIEVEMENTS.filter(a => got.includes(a.id)).map(a => a.icon + ' ' + a.name).join(' · ') : '');
   shareUrl = url;
   setShare('');
   $('endCard').hidden = false;
