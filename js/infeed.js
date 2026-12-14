@@ -270,7 +270,7 @@ let beltTravel = 0;
 /** @param {number} dt seconds */
 export function updateInfeed(dt) {
   const v = settings.speed;
-  const bs = v === 0 ? 0 : Math.min(2.2, 0.5 + 0.5 * v);
+  const bs = v === 0 ? 0 : Math.min(3, 0.5 + 0.55 * v);
   beltTravel += bs * dt;
   beltTex.offset.x = -beltTravel / 0.35;
   for (let i = 0; i < beltQ.length; i++) {

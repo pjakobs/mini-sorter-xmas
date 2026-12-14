@@ -96,7 +96,7 @@ export const atClock = min => (min - START_MIN) / GAME_MIN_PER_SEC;
  * @param {number} speed
  */
 export function noReadChance(speed) {
-  return 0.2 + 0.15 * Math.min(1, Math.max(0, (speed - 1.5) / 1.5));
+  return 0.2 + 0.15 * Math.min(1, Math.max(0, (speed - 1.5) / 3));
 }
 
 /**
@@ -106,7 +106,7 @@ export function noReadChance(speed) {
  * @param {Incident | null} [rush]
  */
 export function arrivalRate(t, rush = null) {
-  const base = 12 + 18 * Math.min(1, t / SHIFT_SECS);
+  const base = 15 + 22 * Math.min(1, t / SHIFT_SECS);
   return rush && t >= rush.t && t < rush.t + rush.len ? base * 2.2 : base;
 }
 

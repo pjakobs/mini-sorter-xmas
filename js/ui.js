@@ -85,7 +85,7 @@ function saveBest(pts) {
 // ---------- Console ----------
 /** @param {number} v m/s */
 function setSpeed(v) {
-  v = Math.round(Math.min(3, Math.max(0.6, v)) * 10) / 10;
+  v = Math.round(Math.min(4.5, Math.max(0.6, v)) * 10) / 10;
   settings.speed = v;
   $('speed', HTMLInputElement).value = String(v);
   $('speedOut').textContent = v.toFixed(1) + ' m/s';

@@ -29,7 +29,7 @@ import { SHIFT_SECS, AWAY_SECS, EXPRESS_SECS, ELF_SECS, SCORE, REGIONS, ROUTES, 
 
 /** @type {Sleigh[]} */
 const SLEIGHS = ['A', 'B'];
-const ROBOT_PACE = 2.6;  // the arm works faster on Christmas Eve
+const ROBOT_PACE = 3.2;  // the arm works faster on Christmas Eve
 const FINAL_WAIT = 2;    // seconds a last sleigh waits for presents still sliding down its chute
 
 const g = {

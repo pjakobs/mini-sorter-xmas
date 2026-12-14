@@ -25,7 +25,7 @@ test('daySeed is the date as a number', () => {
 test('the wave builds up, arrives in order and stops in time for the last sleighs', () => {
   for (const seed of [1, 20261214, 20261224, 99]) {
     const w = makeWave(seed);
-    assert.ok(w.length >= 40 && w.length <= 65, `seed ${seed}: ${w.length} presents`);
+    assert.ok(w.length >= 50 && w.length <= 85, `seed ${seed}: ${w.length} presents`);
     for (let i = 1; i < w.length; i++) assert.ok(w[i].t > w[i - 1].t);
     assert.ok(w[w.length - 1].t < LAST_ARRIVAL);
     const firstMin = w.filter(p => p.t < 60).length, lastMin = w.filter(p => p.t >= 100 && p.t < 160).length;

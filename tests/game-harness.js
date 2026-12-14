@@ -85,8 +85,8 @@ try {
     idle() { return play(() => {}); },
     // Codes every no-read to the wrong sleigh
     wrong() { return play(st => { coder('wrong')(); dispatcher(st); }); },
-    // The good player at top speed: more no-reads
-    fast() { settings.speed = 2.5; return play(st => { coder('right')(); dispatcher(st); }); },
+    // The good player at top speed (4.5 m/s): more no-reads
+    fast() { settings.speed = 4.5; return play(st => { coder('right')(); dispatcher(st); }); },
   };
 
   const name = new URLSearchParams(location.search).get('scenario');

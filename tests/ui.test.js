@@ -29,7 +29,7 @@ test('Start shift hides the card and the clock runs', { skip }, () => {
 
 test('the speed slider shows the tray rate and the no-read risk', { skip }, () => {
   assert.equal(r.speed.out, '2.5 m/s');
-  assert.match(r.speed.cap, /^[\d,]+ trays\/h · 44 trays · no-read risk 30%$/);
+  assert.match(r.speed.cap, /^[\d,]+ trays\/h · 44 trays · no-read risk 25%$/);
 });
 
 test('D with the right-hand sleigh empty only shows a message', { skip }, () => {
