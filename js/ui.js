@@ -60,7 +60,18 @@ function toast(msg, tone = 'info') {
   el.textContent = msg;
   box.prepend(el);
   while (box.children.length > 3) box.lastElementChild?.remove();
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3600);
+  // Long enough to read: about 15 characters a second, 4 to 12 s. The clock stops while paused.
+  toastList.push({ el, left: Math.min(12, Math.max(4, 2 + msg.length / 15)) });
+}
+/** @type {{ el: HTMLElement, left: number }[]} messages on screen and their seconds left */
+let toastList = [];
+/** @param {number} dt seconds of shift time (not counted while paused) */
+function ageToasts(dt) {
+  for (const t of toastList) {
+    t.left -= dt;
+    if (t.left <= 0) { const el = t.el; el.classList.add('out'); setTimeout(() => el.remove(), 400); }
+  }
+  toastList = toastList.filter(t => t.left > 0 && t.el.isConnected);
 }
 
 // ---------- Best scores (this browser only) ----------
@@ -632,6 +643,7 @@ export function initUI() {
 /** One frame of the game for the animation loop: rules, then the panels when due @param {number} dt */
 export function tickGame(dt) {
   updateGame(dt);
+  ageToasts(dt);
   if (!ended && gameState().phase === 'over') { refreshUI(); showEnd(); }
 }
 

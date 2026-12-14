@@ -14,6 +14,7 @@
  * @property {{ toasts: string[] }} emptyDispatch
  * @property {Console} loadedB
  * @property {Console & { toasts: string[] }} dispatchedB
+ * @property {{ toasts: string[] }} dispatchedLater
  * @property {Console & { city: string, codeA: string, codeB: string }} noRead
  * @property {Console} coded
  * @property {PauseView & { slotsBefore: number, slotsAfter: number }} pause
@@ -95,6 +96,8 @@ try {
   r.loadedB = panel();
   press('a');
   r.dispatchedB = { ...panel(), toasts: toasts() };
+  run(4.5);
+  r.dispatchedLater = { toasts: toasts() };
 
   // At top speed a no-read soon turns up on the coding desk; the right key sends it on
   runUntil(() => codingQueue().length > 0);

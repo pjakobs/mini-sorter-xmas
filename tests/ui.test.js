@@ -43,6 +43,8 @@ test('A dispatches the left-hand Americas sleigh: it scores, empties and is away
   const gain = Number(r.dispatchedB.score) - Number(r.loadedB.score);
   assert.ok(gain >= 10 * r.loadedB.slotsB && gain <= 30 * r.loadedB.slotsB, 'gained ' + gain);
   assert.match(r.dispatchedB.toasts[0], /^The Americas sleigh is off!/);
+  // A message stays long enough to read: longer than 4 s for this one (the old fixed time was 3.6 s)
+  assert.ok(r.dispatchedLater.toasts.some(t => t.startsWith('The Americas sleigh is off!')), 'still on screen after 4.5 s');
 });
 
 test('a no-read shows its city on the coding desk, and coding it takes it off', { skip }, () => {

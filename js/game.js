@@ -112,7 +112,7 @@ onInfeed('scanned', p => {
     p.noRead = true; g.score.noReads++;
     tip('double',
       { msg: '🏷️🏷️ Double read! Grandma and Grandpa both put a label on this one: ' + sp.city + ' and ' + sp.alt.city + '. Either sleigh is right; pick one at the coding desk.', tone: 'info', sound: 'blip' },
-      { msg: '🏷️🏷️ Another double read: ' + sp.city + ' or ' + sp.alt.city + '. Your choice!', tone: 'info', sound: 'blip' });
+      { tone: 'info', sound: 'blip' }); // later ones: the desk shows them, the blip is enough
     return;
   }
   const outage = g.t < g.outageUntil;
@@ -121,7 +121,7 @@ onInfeed('scanned', p => {
     if (outage && g.tips.has('noread')) return;
     tip('noread',
       { msg: 'No-read: cocoa on the label! Send it left (←) or right (→) at the coding desk, or it goes round and round.', tone: 'bad', sound: 'blip' },
-      { msg: 'No-read: ' + sp.city + ' needs coding', tone: 'info', sound: 'blip' });
+      { tone: 'info', sound: 'blip' }); // later ones: the desk and the red tag show the city
     return;
   }
   p.coded = 'scanner';
@@ -131,8 +131,7 @@ onInfeed('measured', p => {
   if (!p.spec || g.phase === 'ready' || p.spec.kind !== 'pony') return;
   p.dest = 'X'; p.noRead = false; g.score.ponies++;
   tip('pony',
-    { msg: 'Someone ordered a pony 🐴 The light grid says it is out of gauge: off to the bunker for manual handling.', tone: 'info', sound: 'blip' },
-    { msg: 'Another pony 🐴 Out of gauge.', tone: 'info' });
+    { msg: 'Someone ordered a pony 🐴 The light grid says it is out of gauge: off to the bunker for manual handling.', tone: 'info', sound: 'blip' });
 });
 
 // ---------- Player actions ----------
@@ -195,7 +194,11 @@ function deliver(key, route, last) {
   if (r.wrong) parts.push(r.wrong + ' on the wrong sleigh');
   if (r.express) parts.push(r.express + ' express on time ⚡');
   if (r.full) parts.push('full sleigh bonus');
-  emit({ msg: what + ' is off! ' + parts.join(', ') + ' (' + (r.points >= 0 ? '+' : '') + r.points + ')',
+  // The points float up above the sleigh, and the bells or the fanfare say the rest; a message
+  // only the first time (to explain), for the last sleigh, and when a present was on the wrong one
+  const say = !g.tips.has('off') || last || r.wrong > 0;
+  g.tips.add('off');
+  emit({ msg: say ? what + ' is off! ' + parts.join(', ') + ' (' + (r.points >= 0 ? '+' : '') + r.points + ')' : undefined,
     tone: r.wrong ? 'bad' : 'good', sound: r.full ? 'fanfare' : 'bells' });
   if (r.wrong) setTimeout(() => emit({ tone: 'bad', sound: 'buzz' }), 600); // then the uh-oh
   return ps.length;
