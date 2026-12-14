@@ -6,8 +6,9 @@ export const SHIFT_SECS = 180;            // real seconds from 18:00 to midnight
 export const START_MIN = 18 * 60;         // shift starts at 18:00
 export const GAME_MIN_PER_SEC = 2;        // so one real second is two minutes on the clock
 export const AWAY_SECS = 6;               // a dispatched sleigh is back after this long
-export const LEAD_SECS = 30;              // a present needs about this long from the sack to a sleigh at normal speed
+export const LEAD_SECS = 24;              // a present needs about this long from the sack to a sleigh at the default speed
 export const LAST_ARRIVAL = SHIFT_SECS - LEAD_SECS; // so no new presents in the last stretch
+export const EU_LEAD_SECS = 30;           // Europe's last presents get more time: before 22:00 the sack is still full from the rush
 
 /** Points per event */
 export const SCORE = Object.freeze({
@@ -174,7 +175,7 @@ export function makeWave(seed) {
   const rush = makeIncidents(seed).find(i => i.kind === 'rush') || null;
   /** @type {Spec[]} */
   const wave = [];
-  const euLast = sleighFor('EU').until - LEAD_SECS, asFirst = sleighFor('AS').from;
+  const euLast = sleighFor('EU').until - EU_LEAD_SECS, asFirst = sleighFor('AS').from;
   let t = 1.5;
   while (t < LAST_ARRIVAL) {
     const k = r();

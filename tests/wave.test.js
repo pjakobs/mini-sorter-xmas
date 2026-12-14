@@ -1,7 +1,7 @@
 // Unit tests for the game's rules. wave.js has no Three.js or DOM, so these run straight in Node.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeWave, makeIncidents, clockText, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, daySeed, prng, SHIFT_SECS, LAST_ARRIVAL, LEAD_SECS, REGIONS } from '../js/wave.js';
+import { makeWave, makeIncidents, clockText, routeAt, sleighFor, noReadChance, sleighPoints, streakMultiplier, daySeed, prng, SHIFT_SECS, LAST_ARRIVAL, LEAD_SECS, EU_LEAD_SECS, REGIONS } from '../js/wave.js';
 
 test('the clock runs from 18:00 to midnight in a three-minute shift', () => {
   assert.equal(clockText(0), '18:00');
@@ -32,7 +32,8 @@ test('the wave builds up, arrives in order and stops in time for the last sleigh
     assert.ok(lastMin > firstMin, 'busier late than early');
     for (const p of w) {
       const leg = sleighFor(p.region);
-      assert.ok(p.t >= leg.from && p.t < leg.until - LEAD_SECS + 1e-9, `${p.region} present at ${p.t} can make its sleigh`);
+      const lead = p.region === 'EU' ? EU_LEAD_SECS : LEAD_SECS;
+      assert.ok(p.t >= leg.from && p.t < leg.until - lead + 1e-9, `${p.region} present at ${p.t} can make its sleigh`);
       assert.ok(REGIONS[p.region].cities.some(([c]) => c === p.city));
     }
     assert.ok(w.some(p => p.kind === 'coal') || seed === 99, 'some coal');
