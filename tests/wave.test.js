@@ -84,6 +84,9 @@ test('incidents: the same for everyone on a day, in order, never overlapping, no
     assert.ok(inc[0].t >= 30);
     for (let i = 1; i < inc.length; i++) assert.ok(inc[i].t >= inc[i - 1].t + inc[i - 1].len, `seed ${seed}: incident ${i} overlaps`);
     assert.ok(inc[inc.length - 1].t + inc[inc.length - 1].len < SHIFT_SECS);
+    for (const o of inc.filter(i => i.kind === 'outage')) {
+      assert.ok(o.t + o.len <= LAST_ARRIVAL, `seed ${seed}: a scanner reboot at ${o.t} s would find no presents left to scan`);
+    }
   }
 });
 

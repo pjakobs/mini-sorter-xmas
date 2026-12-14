@@ -135,7 +135,7 @@ export const daySeed = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 +
 
 /**
  * The shift's incidents in time order: three scanner outages (early, just before Europe's last
- * sleigh, and late), a rush and three elves riding presents
+ * sleigh, and later, while presents still arrive), a rush and three elves riding presents
  * @param {number} seed
  * @returns {Incident[]}
  */
@@ -152,8 +152,8 @@ export function makeIncidents(seed) {
     { kind: 'rush', t: at(74, 80), len: 14 },
     { kind: 'elf', t: at(96, 104), len: ELF_SECS, spot: spots[1] },
     { kind: 'outage', t: at(114, 120), len: OUTAGE_SECS },
-    { kind: 'elf', t: at(132, 138), len: ELF_SECS, spot: spots[2] },
-    { kind: 'outage', t: at(150, 158), len: OUTAGE_SECS },
+    { kind: 'outage', t: at(134, 140), len: OUTAGE_SECS }, // ends before the last presents arrive
+    { kind: 'elf', t: at(150, 156), len: ELF_SECS, spot: spots[2] }, // rides presents already on the loop
   ];
 }
 
