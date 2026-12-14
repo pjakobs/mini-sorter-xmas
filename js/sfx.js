@@ -143,65 +143,45 @@ function hiss(at, len, freq, vol, q = 1, freqTo = freq) {
   src.stop(t + len + 0.02);
 }
 /**
- * One shake of a strap of sleigh bells, computed sample by sample: 14 tiny bells, high and each
- * at its own pitch, and in each one a loose pellet that rattles and strikes it 5–9 times in about
- * a tenth of a second. Every strike rings at a few inharmonic partials and dies away fast; the
- * many quick, irregular strikes together make the shimmering "tsjing".
- * @param {BaseAudioContext} ctx
- * @returns {AudioBuffer}
+ * One small jingle bell: a metal sphere rings at a few inharmonic partials (that slightly
+ * clashing shimmer is what makes it a bell), decaying fast, the highest partials fastest
+ * @param {number} t start (s, audio clock)
+ * @param {number} f
+ * @param {number} vol
  */
-function shakeBuffer(ctx) {
-  const sr = ctx.sampleRate, len = Math.floor(sr * 0.5);
-  const buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
-  const PARTIALS = [[1, 1], [1.48, 0.55], [2.19, 0.35], [2.87, 0.2]];
-  for (let b = 0; b < 14; b++) {
-    const f = 4500 + Math.random() * 4500;
-    const strikes = 5 + Math.floor(Math.random() * 5);
-    let t = Math.random() * 0.02;
-    for (let k = 0; k < strikes; k++) {
-      const amp = (1 - k / (strikes + 1)) * (0.6 + Math.random() * 0.4);
-      const tau = 0.025 + Math.random() * 0.03; // ring time of this strike
-      const n0 = Math.floor(t * sr), n1 = Math.min(len, n0 + Math.floor(tau * 5 * sr));
-      for (const [mul, a] of PARTIALS) {
-        const w = 2 * Math.PI * f * mul / sr, ph = Math.random() * 6.28, dec = Math.exp(-1 / (tau * sr * (1.3 - mul * 0.15)));
-        let e = amp * a;
-        for (let n = n0; n < n1; n++) { d[n] += e * Math.sin(w * (n - n0) + ph); e *= dec; }
-      }
-      t += 0.008 + Math.random() * 0.022; // the pellet bounces irregularly
-    }
+function tinkle(t, f, vol) {
+  if (!ac) return;
+  const out = ac.createGain();
+  out.gain.value = vol;
+  out.connect(ac.destination);
+  for (const [mul, amp, decay] of [[1, 1, 0.32], [2.32, 0.55, 0.2], [4.25, 0.3, 0.12], [6.8, 0.15, 0.07]]) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = f * mul;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(amp, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(g).connect(out);
+    o.start(t); o.stop(t + decay + 0.02);
   }
-  // The pellets' "tsj": a short burst of very bright noise at the start
-  let prev = 0;
-  for (let n = 0; n < sr * 0.06; n++) {
-    const x = Math.random() * 2 - 1, hp = x - prev; prev = x;
-    d[n] += hp * 0.5 * Math.exp(-n / (sr * 0.015));
-  }
-  let peak = 0;
-  for (let n = 0; n < len; n++) peak = Math.max(peak, Math.abs(d[n]));
-  for (let n = 0; n < len; n++) d[n] /= peak;
-  return buf;
 }
-/** @type {AudioBuffer[]} a few different shakes, made once */
-let shakes = [];
 /**
- * Sleigh bells: "tsjing, tsjing, tsjing", shakes in a long-short galloping rhythm, each one of the
- * computed shakes at a slightly different speed so no two sound the same
+ * Sleigh bells: "tsjing, tsjing, tsjing". Each shake is a handful of small bells at slightly
+ * different pitches, struck within a few milliseconds of each other, with the "tsj" of their
+ * pellets as a short bright noise; the shakes follow the reindeer's gallop.
  * @param {number} at delay (s)
- * @param {number} count
+ * @param {number} shakes
  * @param {number} [vol]
  * @param {number} [gap] seconds between shakes
  */
-function sleighBells(at, count, vol = 1, gap = 0.24) {
+function sleighBells(at, shakes, vol = 1, gap = 0.24) {
   if (!ac) return;
-  if (!shakes.length) shakes = [0, 1, 2, 3].map(() => shakeBuffer(/** @type {AudioContext} */ (ac)));
   let t = ac.currentTime + at;
-  for (let k = 0; k < count; k++, t += gap * (k % 2 ? 1.15 : 0.85)) {
-    const src = ac.createBufferSource(), g = ac.createGain();
-    src.buffer = shakes[k % shakes.length];
-    src.playbackRate.value = 0.94 + Math.random() * 0.12;
-    g.gain.value = 0.16 * vol * (k % 2 === 0 ? 1 : 0.75);
-    src.connect(g).connect(ac.destination);
-    src.start(t);
+  for (let k = 0; k < shakes; k++, t += gap * (k % 2 ? 1.15 : 0.85)) { // long-short, like a gallop
+    const accent = k % 2 === 0 ? 1 : 0.7;
+    hiss(t - ac.currentTime, 0.05, 9000, 0.12 * vol * accent, 2);
+    for (let b = 0; b < 6; b++) {
+      tinkle(t + Math.random() * 0.03, 2600 + Math.random() * 1600, 0.035 * vol * accent);
+    }
   }
 }
 
