@@ -6,6 +6,7 @@
 /**
  * @typedef {{ clock: string, score: string, pillA: string, pillB: string, routeA: string, slotsB: number,
  *   desk: string, deskHidden: boolean, delivered: string, sack: string }} Console
+ * @typedef {{ paused: boolean, cardHidden: boolean, eyebrow: string, button: string, hintHidden: boolean, dimmed: boolean }} PauseView
  * @typedef {object} UiResult
  * @property {{ startHidden: boolean, endHidden: boolean } & Console} start
  * @property {{ startHidden: boolean } & Console} playing
@@ -15,6 +16,10 @@
  * @property {Console & { toasts: string[] }} dispatchedB
  * @property {Console & { city: string, codeA: string, codeB: string }} noRead
  * @property {Console} coded
+ * @property {PauseView & { slotsBefore: number, slotsAfter: number }} pause
+ * @property {PauseView} resumed
+ * @property {PauseView} tabHidden
+ * @property {PauseView} resumedEsc
  * @property {Console} after22
  * @property {{ endHidden: boolean, points: string, share: string, rows: number, best: string } & Console} end
  * @property {string[]} errors
@@ -36,7 +41,7 @@ try {
   window.addEventListener('error', e => errors.push(String(e.message)));
   await import('../js/main.js');
   const { step } = await import('../js/simulation.js');
-  const { refreshUI, tickGame } = await import('../js/ui.js');
+  const { refreshUI, tickGame, isPaused } = await import('../js/ui.js');
   const { gameState, codingQueue, sleighOf } = await import('../js/game.js');
 
   /** @param {string} id */
@@ -97,6 +102,26 @@ try {
   r.noRead = { ...panel(), city: text('deskCity'), codeA: text('codeA'), codeB: text('codeB') };
   if (p && p.spec) press(sleighOf(p.spec.region) === 'A' ? 'ArrowRight' : 'ArrowLeft');
   r.coded = panel();
+
+  // Space pauses (the leaderboard card, with the sorter blurred); while paused, the game keys do nothing
+  /** @returns {PauseView} */
+  const pauseView = () => ({ paused: isPaused(), cardHidden: $('boardCard').hidden === true, eyebrow: text('boardEyebrow'),
+    button: text('boardClose'), hintHidden: $('boardHint').hidden === true, dimmed: $('boardCard').classList.contains('paused') });
+  runUntil(() => gameState().sleighs[1].onBoard >= 1);
+  const slotsBefore = panel().slotsB;
+  press(' ');
+  press('a');
+  r.pause = { ...pauseView(), slotsBefore, slotsAfter: panel().slotsB };
+  press(' ');
+  r.resumed = pauseView();
+  // Switching tabs pauses too; Esc continues
+  Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  r.tabHidden = pauseView();
+  // @ts-ignore: back to the real getter
+  delete document.hidden;
+  press('Escape');
+  r.resumedEsc = pauseView();
 
   // Past 22:00 sleigh A serves Asia & Oceania
   runUntil(() => gameState().t > 125);

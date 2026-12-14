@@ -95,7 +95,7 @@
     </div>
   </section>
 
-  <p class="hint">Left sleigh: <kbd>A</kbd> dispatch, <kbd>←</kbd> code. Right sleigh: <kbd>D</kbd> dispatch, <kbd>→</kbd> code. <kbd>↑</kbd> <kbd>↓</kbd> speed. <kbd>E</kbd> engineer view (then click a present to see its readings). Click anywhere to throw a snowball. Drag to orbit, scroll to zoom.</p>
+  <p class="hint">Left sleigh: <kbd>A</kbd> dispatch, <kbd>←</kbd> code. Right sleigh: <kbd>D</kbd> dispatch, <kbd>→</kbd> code. <kbd>↑</kbd> <kbd>↓</kbd> speed. <kbd>Space</kbd> pause. <kbd>E</kbd> engineer view (then click a present to see its readings). Click anywhere to throw a snowball. Drag to orbit, scroll to zoom.</p>
 </aside>
 
 <aside class="panel lg" aria-label="Parcel information">
@@ -165,6 +165,7 @@
       <span><kbd>←</kbd> <kbd>→</kbd></span><span>Send an unreadable present left / right</span>
       <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Sorter faster / slower (faster: more labels unreadable)</span>
       <span><kbd>click</kbd></span><span>Throw a snowball. Hit an elf 🧝 for bonus points</span>
+      <span><kbd>Space</kbd> <kbd>Esc</kbd></span><span>Pause</span>
     </div>
     <p class="sub sides"><i class="dot b"></i> Left: the Americas &nbsp; <i class="dot a"></i> Right: Europe, after 22:00 Asia &amp; Oceania. The rest you'll learn as you play.</p>
     <button class="primary" id="startBtn">Start shift</button>
@@ -176,11 +177,12 @@
 
 <div class="overlay" id="boardCard" hidden>
   <div class="card">
-    <p class="eyebrow">North Pole Sort Centre</p>
+    <p class="eyebrow" id="boardEyebrow">North Pole Sort Centre</p>
     <h1>Leaderboard</h1>
     <p class="sub" id="boardCardMsg">Loading…</p>
     <table class="ranking"><tbody id="boardCardRows"></tbody></table>
     <button class="primary" id="boardClose">Close</button>
+    <p class="sub hint" id="boardHint" hidden>Space or Esc to continue</p>
   </div>
 </div>
 

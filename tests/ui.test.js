@@ -53,6 +53,26 @@ test('a no-read shows its city on the coding desk, and coding it takes it off', 
   assert.equal(parseInt(r.coded.desk, 10), parseInt(r.noRead.desk, 10) - 1);
 });
 
+test('Space pauses the shift on the leaderboard card, and Space continues it', { skip }, () => {
+  assert.equal(r.pause.paused, true);
+  assert.equal(r.pause.cardHidden, false);
+  assert.equal(r.pause.eyebrow, '⏸ Paused');
+  assert.equal(r.pause.button, 'Continue');
+  assert.equal(r.pause.hintHidden, false);
+  assert.ok(r.pause.dimmed, 'the sorter is blurred');
+  assert.ok(r.pause.slotsBefore >= 1);
+  assert.equal(r.pause.slotsAfter, r.pause.slotsBefore, 'A does not dispatch while paused');
+  assert.equal(r.resumed.paused, false);
+  assert.equal(r.resumed.cardHidden, true);
+});
+
+test('switching to another tab pauses the shift, and Esc continues it', { skip }, () => {
+  assert.equal(r.tabHidden.paused, true);
+  assert.equal(r.tabHidden.cardHidden, false);
+  assert.equal(r.resumedEsc.paused, false);
+  assert.equal(r.resumedEsc.cardHidden, true);
+});
+
 test('after 22:00 the right-hand sleigh serves Asia & Oceania', { skip }, () => {
   assert.match(r.after22.routeA, /^Asia & Oceania · leaves 24:00$/);
 });

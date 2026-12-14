@@ -147,7 +147,14 @@ function bindControls() {
     unlockAudio();
     if (e.target instanceof HTMLInputElement && (e.target.type !== 'range' || !e.key.startsWith('Arrow'))) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!$('boardCard').hidden && !['l', 'L', 'Escape', 'm', 'M'].includes(e.key)) return;
+    if (!$('boardCard').hidden && !['l', 'L', 'Escape', ' ', 'm', 'M'].includes(e.key)) return;
+    // Space and Esc pause the shift (the leaderboard card) and continue it. preventDefault keeps Space
+    // from also pressing a focused button, such as a sleigh button.
+    if ((e.key === ' ' || e.key === 'Escape') && (gameState().phase === 'playing' || !$('boardCard').hidden)) {
+      e.preventDefault();
+      if ($('boardCard').hidden) openBoard(); else closeBoard();
+      return;
+    }
     // Left and right as on screen: the Americas sleigh (B) is on the left, sleigh A on the right
     const k = e.key.toLowerCase();
     if (k === 'a') doDispatch('B');
@@ -247,12 +254,16 @@ export const isPaused = () => paused;
 function openBoard() {
   if (!$('endCard').hidden) return; // the end card shows the board already
   paused = gameState().phase === 'playing';
+  $('boardCard').classList.toggle('paused', paused);
+  $('boardEyebrow').textContent = paused ? '⏸ Paused' : 'North Pole Sort Centre';
+  $('boardHint').hidden = !paused;
+  $('boardClose').textContent = paused ? 'Continue' : 'Close';
   $('boardCard').hidden = false;
-  $('boardCardMsg').textContent = 'Loading…' + (paused ? ' (the shift is paused)' : '');
+  $('boardCardMsg').textContent = 'Loading…';
   $('boardCardRows').innerHTML = '';
   fetchRanking().then(r => {
     $('boardCardMsg').textContent = (r.players ? r.players + (r.players === 1 ? ' player' : ' players') + ', each with their best score.' : 'No scores yet. Be the first!')
-      + (r.me ? ' You’re #' + r.me.rank + '.' : '') + (paused ? ' The shift is paused.' : '');
+      + (r.me ? ' You’re #' + r.me.rank + '.' : '');
     renderRows($('boardCardRows'), r);
   }).catch(err => {
     $('boardCardMsg').textContent = (err instanceof Error ? err.message : 'The leaderboard is not available') + '.';
@@ -275,6 +286,10 @@ function bindBoard() {
   $('boardBtn').addEventListener('click', () => ($('boardCard').hidden ? openBoard() : closeBoard()));
   $('startBoard').addEventListener('click', openBoard);
   $('boardClose').addEventListener('click', closeBoard);
+  // Switching to another tab or minimising the window pauses the shift too
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && gameState().phase === 'playing' && $('boardCard').hidden) openBoard();
+  });
 }
 
 let ended = false;
